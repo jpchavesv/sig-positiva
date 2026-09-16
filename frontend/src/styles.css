@@ -90,6 +90,7 @@ code { font-family: "Cascadia Code", Consolas, monospace; font-size: .8rem; }
 .primary-button:hover { background: #0e4e8d; text-decoration: none; }
 .primary-button:disabled { opacity: .55; cursor: not-allowed; }
 .secondary-button { background: var(--surface); color: var(--text); border-color: var(--line); }
+.danger-button { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 42%, var(--line)); }
 .button-row { display: flex; justify-content: flex-end; }
 .form-actions { gap: 10px; }
 .panel, .upload-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 13px; box-shadow: var(--shadow); padding: 24px; }
@@ -218,6 +219,7 @@ dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
 .closure-phase { margin-top: 16px; border-color: color-mix(in srgb, var(--success) 45%, var(--line)); }
 .alert { padding: 12px 14px; border-radius: 8px; font-size: .84rem; }
 .alert-error { background: #fee4e2; color: var(--danger); border: 1px solid #f5b7b1; }
+.alert-warning { background: #fff2c7; color: var(--warning); border: 1px solid #edd27b; }
 .alert-success { background: #dff4ed; color: var(--success); border: 1px solid #a9dfce; }
 .mapping-table select, .mapping-table input { min-width: 150px; padding: 8px 9px; font-size: .78rem; }
 .mapping-actions { min-width: 150px; }

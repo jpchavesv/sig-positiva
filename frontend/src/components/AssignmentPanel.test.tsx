@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AssignmentPanel } from "./AssignmentPanel";
 
@@ -64,5 +64,13 @@ describe("AssignmentPanel", () => {
     expect(screen.getByLabelText("Lugar")).toBeDisabled();
     expect(screen.queryByLabelText("Fin")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Guardar asignación" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Modificar asignación" }));
+    expect(screen.getByLabelText("Asesor")).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Cancelar cambios" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar cambios" }));
+    expect(screen.getByLabelText("Asesor")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Desasignar asesor" })).toBeVisible();
   });
 });

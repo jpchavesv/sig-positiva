@@ -209,15 +209,24 @@ def upsert_assignment(
         assignment.scheduled_end = None
         assignment.location = payload.location.strip()
         assignment.notes = payload.notes.strip() if payload.notes else None
+    unassigned = payload.status == "CANCELLED"
     assignment.accepted_at = datetime.now(UTC) if payload.status == "ACCEPTED" else None
-    activity.advisor_legacy = advisor.full_name
-    if external_activity_id is not None:
-        activity.external_activity_id = external_activity_id
-    activity.equipment_source_legacy = "OCA" if payload.uses_oca_equipment else "ASESOR"
-    activity.assignment_status = payload.status
-    activity.scheduled_date = start.astimezone(BOGOTA).date()
-    local_start = start.astimezone(BOGOTA)
-    activity.scheduled_time_legacy = local_start.strftime("%H:%M")
+    if unassigned:
+        activity.advisor_legacy = None
+        activity.external_activity_id = None
+        activity.equipment_source_legacy = None
+        activity.assignment_status = "UNASSIGNED"
+        activity.scheduled_date = None
+        activity.scheduled_time_legacy = None
+    else:
+        activity.advisor_legacy = advisor.full_name
+        if external_activity_id is not None:
+            activity.external_activity_id = external_activity_id
+        activity.equipment_source_legacy = "OCA" if payload.uses_oca_equipment else "ASESOR"
+        activity.assignment_status = payload.status
+        activity.scheduled_date = start.astimezone(BOGOTA).date()
+        local_start = start.astimezone(BOGOTA)
+        activity.scheduled_time_legacy = local_start.strftime("%H:%M")
     db.flush()
     db.add(
         AuditEvent(
@@ -225,7 +234,7 @@ def upsert_assignment(
             user_id=user.id,
             entity_type="activity_assignment",
             entity_id=assignment.id,
-            action="ASSIGNMENT_UPSERTED",
+            action="ASSIGNMENT_UNASSIGNED" if unassigned else "ASSIGNMENT_UPSERTED",
             reason=assignment.notes,
             changes={
                 "from": previous,

@@ -230,6 +230,28 @@ def test_vertical_import_is_idempotent_and_transition_is_audited(db: Session, tm
     assert native_activity.external_activity_id == "ACT-EXTERNA-001"
     assert native_activity.equipment_source_legacy == "OCA"
 
+    unassigned = upsert_assignment(
+        native_activity.id,
+        project.id,
+        AssignmentUpsertRequest(
+            advisor_id=advisor.id,
+            status="CANCELLED",
+            external_activity_id="ACT-EXTERNA-001",
+            uses_oca_equipment=True,
+            scheduled_start=start,
+            location="Sede sintética",
+            expected_version=assignment.version,
+        ),
+        Request({"type": "http", "method": "PATCH", "path": "/", "headers": []}),
+        db,
+        user,
+    )
+    assert unassigned.status == "CANCELLED"
+    db.refresh(native_activity)
+    assert native_activity.advisor_legacy is None
+    assert native_activity.external_activity_id is None
+    assert native_activity.assignment_status == "UNASSIGNED"
+
     invalid_data = native_payload.model_dump()
     invalid_data["authorized_points"] = "1.5"
     with pytest.raises(ValidationError):
