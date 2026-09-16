@@ -15,6 +15,12 @@ test("alta nativa, asignación y procedimiento auditable", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Resumen del contrato" })).toBeVisible();
   await expect(page.getByRole("link", { name: /importar/i })).toHaveCount(0);
 
+  await page.getByRole("link", { name: "Equipos" }).click();
+  await expect(page.getByRole("heading", { name: "Equipos", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Equipos OCA" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Equipos freelance" })).toBeVisible();
+  await page.getByRole("link", { name: "Resumen" }).click();
+
   await page.getByRole("link", { name: "Equipo asesor" }).click();
   await page.getByLabel("Nombre completo").fill(advisorName);
   await page.getByLabel("Correo").fill(`asesora-${marker}@example.test`);
@@ -46,19 +52,24 @@ test("alta nativa, asignación y procedimiento auditable", async ({ page }) => {
   await expect(page.getByText("Recepción y validación", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Registro en el SIG", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Validación pendiente").first()).toBeVisible();
-  const advisorValue = await page.getByLabel("Asesor").locator("option", { hasText: advisorName }).getAttribute("value");
-  await page.getByLabel("Asesor").selectOption(advisorValue!);
-  await page.locator(".assignment-form").getByLabel("Estado").selectOption("ACCEPTED");
+  const assignmentForm = page.locator(".assignment-form");
+  const advisorSelect = assignmentForm.locator("select").nth(0);
+  const advisorOptions = advisorSelect.locator("option");
+  await expect(advisorOptions.last()).toContainText(advisorName);
+  await advisorSelect.selectOption({ index: (await advisorOptions.count()) - 1 });
+  const advisorValue = await advisorSelect.inputValue();
+  await assignmentForm.locator("select").nth(1).selectOption("ACCEPTED");
   await page.getByLabel(/^ID externo de actividad/).fill(`ACT-${marker}`);
-  await page.getByLabel(/^Equipos OCA/).selectOption("YES");
+  const equipmentSelect = assignmentForm.locator("select").nth(2);
+  await equipmentSelect.selectOption("YES");
   await page.getByLabel("Inicio").fill("2026-10-01T08:00");
-  await expect(page.getByLabel("Fin")).toHaveCount(0);
+  await expect(page.getByLabel("Fin", { exact: true })).toHaveCount(0);
   await page.getByLabel("Lugar").fill("Sede sintética");
   await page.getByRole("button", { name: "Guardar asignación" }).click();
   await expect(page.getByText("Asesor asignado", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Asesor")).toBeDisabled();
-  await expect(page.getByLabel("Asesor")).toHaveValue(advisorValue!);
-  await expect(page.getByLabel(/^Equipos OCA/)).toHaveValue("YES");
+  await expect(advisorSelect).toBeDisabled();
+  await expect(advisorSelect).toHaveValue(advisorValue);
+  await expect(equipmentSelect).toHaveValue("YES");
   await expect(page.getByText("Versión 1")).toBeVisible();
   await expect(page.getByText(`ACT-${marker}`)).toBeVisible();
 
