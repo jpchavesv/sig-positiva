@@ -9,6 +9,8 @@ SIG Positiva reemplaza la operación diaria sobre Excel por un flujo transaccion
 - Las 12 etapas y los 97 controles del procedimiento se crean automáticamente por actividad.
 - Los 16 criterios de cierre funcionan como compuerta formal antes de cerrar.
 - Directorio de asesores, aceptación, fecha, horario y lugar de la programación.
+- Reasignación o desasignación de asesores sin borrar el historial operativo.
+- Catálogo interno de equipos OCA y freelance con alertas de calibración a dos meses, un mes y una semana.
 - Soportes documentales guardados dentro del volumen administrado por el SIG.
 - Dashboard, bandeja paginada, detalle, progreso y transición con control de versión.
 - Catálogo y reglas de negocio pendientes en modo de consulta/revisión.
@@ -54,11 +56,11 @@ En Windows sin `make`, ejecute los comandos equivalentes definidos en `Makefile`
 
 ## Operación nativa
 
-El menú principal permite crear una actividad y administrar el equipo asesor. Al crearla se instancian 97 controles y 16 criterios de cierre. Cada control admite estado, nota, evidencia textual y archivo interno; los cambios generan auditoría. La asignación aceptada y los controles terminados o justificados habilitan las transiciones posteriores.
+El menú principal permite crear una actividad, administrar el equipo asesor y consultar los equipos de medición. Al crearla se instancian 97 controles y 16 criterios de cierre. Cada control admite estado, nota, evidencia textual y archivo interno; los cambios generan auditoría. La asignación aceptada y los controles terminados o justificados habilitan las transiciones posteriores.
 
 ## Migración histórica
 
-La carga inicial ya fue incorporada a PostgreSQL. El alta, la asignación, la programación, la ejecución, el seguimiento, la aprobación y el cierre se realizan directamente en el SIG, sin volver a cargar archivos externos.
+La base de programación y el catálogo de equipos ya fueron incorporados a PostgreSQL. El alta, la asignación, la programación, la ejecución, el seguimiento, la aprobación, el cierre y la consulta de calibraciones se realizan directamente en el SIG, sin volver a cargar archivos externos.
 
 Los libros originales y cualquier dato personal o comercial se mantienen fuera de Git por `.gitignore`.
 

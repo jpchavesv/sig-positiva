@@ -176,6 +176,35 @@ export interface Assignment {
   version: number;
 }
 
+export interface Equipment {
+  id: string;
+  ownership_type: "OCA" | "FREELANCE";
+  owner_name: string | null;
+  equipment_name: string;
+  brand: string | null;
+  model: string | null;
+  serial_number: string;
+  laboratory: string | null;
+  calibration_service: string | null;
+  certificate_number: string | null;
+  calibration_date: string | null;
+  next_calibration_date: string | null;
+  alert_level: "OVERDUE" | "ONE_WEEK" | "ONE_MONTH" | "TWO_MONTHS" | "CURRENT" | "NO_DATE";
+  alert_label: string;
+  days_until_due: number | null;
+  is_active: boolean;
+}
+
+export interface EquipmentNotificationSummary {
+  total_active: number;
+  actionable: number;
+  overdue: number;
+  one_week: number;
+  one_month: number;
+  two_months: number;
+  missing_date: number;
+}
+
 export interface Attachment {
   id: string;
   entity_type: string;

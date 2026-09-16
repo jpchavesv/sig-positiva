@@ -264,6 +264,35 @@ class AdvisorResponse(ORMModel):
     is_active: bool
 
 
+class EquipmentResponse(ORMModel):
+    id: uuid.UUID
+    ownership_type: Literal["OCA", "FREELANCE"]
+    owner_name: str | None
+    equipment_name: str
+    brand: str | None
+    model: str | None
+    serial_number: str
+    laboratory: str | None
+    calibration_service: str | None
+    certificate_number: str | None
+    calibration_date: date | None
+    next_calibration_date: date | None
+    alert_level: str
+    alert_label: str
+    days_until_due: int | None
+    is_active: bool
+
+
+class EquipmentNotificationSummary(BaseModel):
+    total_active: int
+    actionable: int
+    overdue: int
+    one_week: int
+    one_month: int
+    two_months: int
+    missing_date: int
+
+
 class AssignmentUpsertRequest(BaseModel):
     advisor_id: uuid.UUID
     status: Literal["PROPOSED", "ACCEPTED", "REJECTED", "CANCELLED"] = "PROPOSED"

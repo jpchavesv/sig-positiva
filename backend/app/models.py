@@ -473,6 +473,35 @@ class AdvisorProfile(UUIDPrimaryKey, Timestamped, Base):
     )
 
 
+class Equipment(UUIDPrimaryKey, Timestamped, Base):
+    __tablename__ = "equipment"
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    ownership_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    owner_name: Mapped[str | None] = mapped_column(String(200))
+    equipment_name: Mapped[str] = mapped_column(String(240), nullable=False)
+    brand: Mapped[str | None] = mapped_column(String(160))
+    model: Mapped[str | None] = mapped_column(String(160))
+    serial_number: Mapped[str] = mapped_column(String(160), nullable=False, index=True)
+    laboratory: Mapped[str | None] = mapped_column(String(200))
+    calibration_service: Mapped[str | None] = mapped_column(String(200))
+    certificate_number: Mapped[str | None] = mapped_column(String(160))
+    calibration_date: Mapped[date | None] = mapped_column(Date)
+    next_calibration_date: Mapped[date | None] = mapped_column(Date, index=True)
+    source_sheet: Mapped[str] = mapped_column(String(160), nullable=False)
+    source_row: Mapped[int] = mapped_column(Integer, nullable=False)
+    source_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    __mapper_args__ = {"version_id_col": version}  # noqa: RUF012
+    __table_args__ = (
+        UniqueConstraint(
+            "project_id", "source_sheet", "source_row", name="uq_equipment_source_row"
+        ),
+    )
+
+
 class ActivityAssignment(UUIDPrimaryKey, Timestamped, Base):
     __tablename__ = "activity_assignments"
     activity_id: Mapped[uuid.UUID] = mapped_column(

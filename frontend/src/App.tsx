@@ -5,6 +5,7 @@ import { ActivitiesPage } from "./pages/ActivitiesPage";
 import { ActivityDetailPage } from "./pages/ActivityDetailPage";
 import { AdminPage } from "./pages/AdminPage";
 import { DashboardPage } from "./pages/DashboardPage";
+import { EquipmentPage } from "./pages/EquipmentPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NewActivityPage } from "./pages/NewActivityPage";
 import { TeamPage } from "./pages/TeamPage";
@@ -24,6 +25,7 @@ export function App() {
         <Route path="actividades/nueva" element={<NewActivityPage />} />
         <Route path="actividades/:activityId" element={<ActivityDetailPage />} />
         <Route path="equipo" element={<TeamPage />} />
+        <Route path="equipos" element={<EquipmentPage />} />
         <Route path="administracion" element={<AdminPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

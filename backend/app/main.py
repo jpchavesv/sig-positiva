@@ -21,6 +21,7 @@ from app.modules.auth.router import router as auth_router
 from app.modules.catalog.router import router as catalog_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.documents.router import router as documents_router
+from app.modules.equipment.router import router as equipment_router
 from app.modules.intake.router import router as activities_router
 from app.modules.operations.router import router as operations_router
 from app.modules.procedure.router import router as procedure_router
@@ -182,6 +183,7 @@ for api_router in (
     activities_router,
     procedure_router,
     documents_router,
+    equipment_router,
     operations_router,
     catalog_router,
 ):

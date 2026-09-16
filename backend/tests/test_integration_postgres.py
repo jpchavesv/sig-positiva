@@ -23,6 +23,7 @@ from app.models import (
     Attachment,
     AuditEvent,
     Contact,
+    Equipment,
     LegacyStatusMapping,
     ProjectMembership,
     Role,
@@ -31,12 +32,13 @@ from app.models import (
     User,
 )
 from app.modules.auth.router import response_for_user
+from app.modules.equipment.service import import_equipment_workbook
 from app.modules.imports.service import ImportService
 from app.modules.intake.router import consolidate_reception_validation, create_activity_record
 from app.modules.operations.router import upsert_assignment
 from app.modules.workflow.service import transition_activity
 from app.schemas import ActivityCreateRequest, AssignmentUpsertRequest, TransitionRequest
-from tests.workbook_factory import synthetic_workbook
+from tests.workbook_factory import synthetic_equipment_workbook, synthetic_workbook
 
 TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
 pytestmark = pytest.mark.integration
@@ -251,6 +253,17 @@ def test_vertical_import_is_idempotent_and_transition_is_audited(db: Session, tm
     assert native_activity.advisor_legacy is None
     assert native_activity.external_activity_id is None
     assert native_activity.assignment_status == "UNASSIGNED"
+
+    equipment_import = import_equipment_workbook(
+        db, project.id, user.id, synthetic_equipment_workbook()
+    )
+    assert equipment_import.created == 2
+    assert db.scalar(select(func.count(Equipment.id))) == 2
+    repeated_equipment_import = import_equipment_workbook(
+        db, project.id, user.id, synthetic_equipment_workbook()
+    )
+    assert repeated_equipment_import.created == 0
+    assert repeated_equipment_import.updated == 0
 
     invalid_data = native_payload.model_dump()
     invalid_data["authorized_points"] = "1.5"

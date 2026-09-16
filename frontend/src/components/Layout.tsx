@@ -1,12 +1,16 @@
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router";
+import { api } from "../api";
 import { useAuth } from "../auth";
+import type { EquipmentNotificationSummary } from "../types";
 
 const navigation = [
   ["/", "Resumen", "grid", "dashboard.read"],
   ["/actividades", "Actividades", "list", "activity.read"],
   ["/actividades/nueva", "Nueva actividad", "add", "activity.create"],
   ["/equipo", "Equipo asesor", "team", "advisor.read"],
+  ["/equipos", "Equipos", "equipment", "equipment.read"],
   ["/administracion", "Reglas y catálogo", "settings", "catalog.read"],
 ] as const;
 
@@ -14,6 +18,11 @@ export function Layout() {
   const { session, projectId, setProjectId, logout } = useAuth();
   const [dark, setDark] = useState(() => localStorage.getItem("sig-theme") === "dark");
   const activeProject = session?.projects.find((project) => project.id === projectId);
+  const equipmentNotifications = useQuery({
+    queryKey: ["equipment-notifications", projectId],
+    queryFn: () => api<EquipmentNotificationSummary>(`/equipment/notifications/summary?project_id=${projectId}`, {}, session!.access_token),
+    enabled: Boolean(projectId && activeProject?.permission_codes.includes("equipment.read")),
+  });
 
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
@@ -31,7 +40,7 @@ export function Layout() {
           {navigation.filter(([, , , permission]) => activeProject?.permission_codes.includes(permission)).map(([path, label, icon]) => (
             <NavLink key={path} to={path} end={path === "/"}>
               <span className={`nav-icon icon-${icon}`} aria-hidden="true" />
-              {label}
+              <span className="nav-label">{label}{path === "/equipos" && Boolean(equipmentNotifications.data?.actionable) && <b className="nav-alert-count">{equipmentNotifications.data!.actionable}</b>}</span>
             </NavLink>
           ))}
         </nav>

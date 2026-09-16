@@ -5,6 +5,7 @@ import getpass
 import os
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 from sqlalchemy import select
 
@@ -21,6 +22,7 @@ from app.models import (
     Site,
     User,
 )
+from app.modules.equipment.service import import_equipment_workbook
 
 
 def create_admin(email: str, full_name: str) -> None:
@@ -124,6 +126,27 @@ def seed_demo() -> None:
         print(f"Actividad sintética creada: {activity.id}")
 
 
+def import_equipment(file_path: str) -> None:
+    source = Path(file_path)
+    if not source.is_file():
+        raise SystemExit("No se encontró el archivo de equipos indicado.")
+    with SessionLocal() as db:
+        _, project, _ = bootstrap_master_data(db)
+        user = db.scalar(select(User).order_by(User.created_at))
+        if user is None:
+            raise SystemExit("Cree primero un administrador con create-admin.")
+        try:
+            result = import_equipment_workbook(db, project.id, user.id, source.read_bytes())
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
+        print(
+            "Base de equipos actualizada: "
+            f"{result.total_rows} filas válidas, {result.created} creadas, "
+            f"{result.updated} actualizadas, {result.deactivated} inactivadas y "
+            f"{result.skipped} omitidas."
+        )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Administración local de SIG Positiva")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -131,11 +154,15 @@ def main() -> None:
     admin.add_argument("--email", required=True)
     admin.add_argument("--name", default="Administrador local")
     subparsers.add_parser("seed-demo")
+    equipment = subparsers.add_parser("import-equipment")
+    equipment.add_argument("--file", required=True)
     arguments = parser.parse_args()
     if arguments.command == "create-admin":
         create_admin(arguments.email, arguments.name)
-    else:
+    elif arguments.command == "seed-demo":
         seed_demo()
+    else:
+        import_equipment(arguments.file)
 
 
 if __name__ == "__main__":

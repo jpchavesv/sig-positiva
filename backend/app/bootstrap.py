@@ -46,6 +46,8 @@ PERMISSIONS = {
     "procedure.manage": "Gestionar tareas y criterios del procedimiento",
     "advisor.read": "Consultar asesores",
     "advisor.manage": "Administrar asesores",
+    "equipment.read": "Consultar equipos y alertas de calibración",
+    "equipment.manage": "Administrar la base de equipos",
     "assignment.manage": "Asignar y programar actividades",
     "catalog.read": "Consultar catálogo y reglas",
     "catalog.manage": "Administrar catálogo y reglas",
@@ -63,6 +65,8 @@ ROLE_PERMISSIONS = {
         "procedure.manage",
         "advisor.read",
         "advisor.manage",
+        "equipment.read",
+        "equipment.manage",
         "assignment.manage",
         "catalog.read",
     },
@@ -73,6 +77,7 @@ ROLE_PERMISSIONS = {
         "procedure.read",
         "procedure.manage",
         "advisor.read",
+        "equipment.read",
         "catalog.read",
     },
     "ADVISOR": {
@@ -81,12 +86,14 @@ ROLE_PERMISSIONS = {
         "activity.transition",
         "procedure.read",
         "procedure.manage",
+        "equipment.read",
     },
     "LOGISTICS": {
         "dashboard.read",
         "activity.read",
         "procedure.read",
         "procedure.manage",
+        "equipment.read",
     },
     "BILLING": {
         "dashboard.read",
@@ -95,7 +102,13 @@ ROLE_PERMISSIONS = {
         "procedure.read",
         "procedure.manage",
     },
-    "AUDITOR": {"dashboard.read", "activity.read", "procedure.read", "catalog.read"},
+    "AUDITOR": {
+        "dashboard.read",
+        "activity.read",
+        "procedure.read",
+        "catalog.read",
+        "equipment.read",
+    },
 }
 
 ROLE_NAMES = {
