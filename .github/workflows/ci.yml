@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-bookworm
+        env:
+          POSTGRES_DB: sig_positiva_test
+          POSTGRES_USER: sig_test
+          POSTGRES_PASSWORD: sig_test_password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sig_test -d sig_positiva_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://sig_test:sig_test_password@localhost:5432/sig_positiva_test
+      TEST_DATABASE_URL: postgresql+psycopg://sig_test:sig_test_password@localhost:5432/sig_positiva_test
+      JWT_SECRET: ci-only-secret-with-more-than-thirty-two-characters
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - run: pip install -e ".[dev]"
+        working-directory: backend
+      - run: alembic upgrade head
+        working-directory: backend
+      - run: ruff check app tests
+        working-directory: backend
+      - run: mypy app
+        working-directory: backend
+      - run: pytest --cov=app
+        working-directory: backend
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.19.0
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - run: pnpm run lint
+        working-directory: frontend
+      - run: pnpm test
+        working-directory: frontend
+      - run: pnpm run build
+        working-directory: frontend
+
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config
+      - run: docker compose build api web

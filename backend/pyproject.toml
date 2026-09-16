@@ -1,0 +1,56 @@
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sig-positiva-api"
+version = "0.1.0"
+description = "API transaccional para el control operativo del contrato Positiva"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+  "alembic==1.19.2",
+  "argon2-cffi==25.1.0",
+  "fastapi==0.141.1",
+  "openpyxl==3.1.5",
+  "psycopg[binary]==3.3.5",
+  "pydantic==2.13.5",
+  "pydantic-settings==2.11.0",
+  "PyJWT==2.13.0",
+  "python-multipart==0.0.20",
+  "SQLAlchemy==2.0.52",
+  "uvicorn[standard]==0.35.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "httpx==0.28.1",
+  "mypy==1.18.2",
+  "pytest==8.4.2",
+  "pytest-cov==7.0.0",
+  "ruff==0.13.2",
+  "types-openpyxl==3.1.5.20250919",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+markers = ["integration: requiere PostgreSQL accesible mediante TEST_DATABASE_URL"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "RUF"]
+
+[tool.mypy]
+python_version = "3.14"
+plugins = ["pydantic.mypy"]
+check_untyped_defs = true
+disallow_untyped_defs = true
+ignore_missing_imports = true
+warn_unused_ignores = true
+

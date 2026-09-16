@@ -1,0 +1,219 @@
+export interface Project {
+  id: string;
+  code: string;
+  name: string;
+  role_code: string;
+  permission_codes: string[];
+}
+
+export interface User {
+  id: string;
+  email: string;
+  full_name: string;
+}
+
+export interface Session {
+  access_token: string;
+  token_type: "bearer";
+  user: User;
+  projects: Project[];
+}
+
+export interface DataQualityIssue {
+  id: string;
+  import_row_id: string | null;
+  severity: "ERROR" | "WARNING" | "INFO";
+  code: string;
+  message: string;
+  sheet_name: string | null;
+  cell_reference: string | null;
+  original_header: string | null;
+}
+
+export interface Activity {
+  id: string;
+  company_name: string;
+  company_tax_id: string;
+  activity_code: string | null;
+  description: string | null;
+  workflow_stage: string;
+  quality_status: string;
+  scheduled_date: string | null;
+  authorized_points: string | null;
+  legacy_ops: string | null;
+  version: number;
+}
+
+export interface ActivityPage {
+  items: Activity[];
+  page: number;
+  page_size: number;
+  total: number;
+  pages: number;
+}
+
+export interface ActivityDetail extends Activity {
+  external_activity_number: string | null;
+  external_activity_id: string | null;
+  legacy_status_raw: string | null;
+  secondary_legacy_status: string | null;
+  validation_status: string | null;
+  assignment_status: string | null;
+  execution_status: string | null;
+  act_status: string | null;
+  report_status: string | null;
+  approval_status: string | null;
+  payables_status: string | null;
+  billing_status: string | null;
+  closure_status: string | null;
+  scheduled_time_legacy: string | null;
+  advisor_legacy: string | null;
+  eis_legacy: string | null;
+  equipment_source_legacy: string | null;
+  positive_income_snapshot: string | null;
+  oca_cost_snapshot: string | null;
+  positive_unit_rate_snapshot: string | null;
+  oca_unit_rate_snapshot: string | null;
+  rate_snapshot_source: string | null;
+  legacy_upload_deadline: string | null;
+  source_sheet: string | null;
+  source_row: number | null;
+  issues: DataQualityIssue[];
+  history: Array<{
+    id: string;
+    previous_status: string | null;
+    new_status: string;
+    reason: string;
+    created_at: string;
+  }>;
+  allowed_transitions: string[];
+  deadline_metrics: {
+    status: string;
+    remaining_days: number | null;
+    overdue_days: number | null;
+    rule_approved: boolean;
+    legacy_snapshot?: boolean;
+  };
+}
+
+export interface ProcedureTask {
+  id: string;
+  sequence: number;
+  legacy_step_number: string;
+  action: string;
+  responsible_role: string;
+  expected_result: string;
+  acceptance_criteria: string;
+  novelty_action: string;
+  evidence_required: boolean;
+  status: string;
+  completion_note: string | null;
+  evidence_summary: string | null;
+  completed_at: string | null;
+  version: number;
+}
+
+export interface ProcedurePhase {
+  order: number;
+  code: string;
+  name: string;
+  completed: number;
+  total: number;
+  progress_percent: number;
+  tasks: ProcedureTask[];
+}
+
+export interface ClosureCheck {
+  id: string;
+  sequence: number;
+  name: string;
+  validation_required: string;
+  minimum_evidence: string;
+  responsible_role: string;
+  status: string;
+  note: string | null;
+  evidence_summary: string | null;
+  verified_at: string | null;
+  version: number;
+}
+
+export interface ActivityProcedure {
+  activity_id: string;
+  procedure_version: number;
+  completed: number;
+  total: number;
+  progress_percent: number;
+  phases: ProcedurePhase[];
+  closure_checks: ClosureCheck[];
+}
+
+export interface Advisor {
+  id: string;
+  full_name: string;
+  email: string;
+  city: string | null;
+  license_number: string | null;
+  license_expires_on: string | null;
+  competencies: string[];
+  is_available: boolean;
+  is_active: boolean;
+}
+
+export interface Assignment {
+  id: string;
+  activity_id: string;
+  advisor_id: string;
+  advisor_name: string;
+  advisor_email: string;
+  external_activity_id: string | null;
+  status: string;
+  uses_oca_equipment: boolean;
+  scheduled_start: string;
+  scheduled_end: string | null;
+  location: string;
+  notes: string | null;
+  accepted_at: string | null;
+  version: number;
+}
+
+export interface Attachment {
+  id: string;
+  entity_type: string;
+  entity_id: string;
+  original_filename: string;
+  media_type: string | null;
+  size_bytes: number;
+  uploaded_by_id: string;
+  created_at: string;
+}
+
+export interface Dashboard {
+  total_activities: number;
+  needs_review: number;
+  stages: Array<{ code: string; label: string; count: number }>;
+  procedure_completed: number;
+  procedure_total: number;
+  blocked_controls: number;
+}
+
+export interface BusinessRule {
+  id: string;
+  key: string;
+  description: string;
+  proposed_value: string | null;
+  unit: string | null;
+  calendar_type: string | null;
+  status: string;
+  approver: string | null;
+  version: number;
+  is_active: boolean;
+}
+
+export interface CatalogItem {
+  id: string;
+  code: string;
+  description: string | null;
+  declared_minimum_points: string | null;
+  written_minimum_points: string | null;
+  review_status: string;
+}

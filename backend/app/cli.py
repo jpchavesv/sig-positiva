@@ -1,0 +1,142 @@
+from __future__ import annotations
+
+import argparse
+import getpass
+import os
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy import select
+
+from app.bootstrap import bootstrap_master_data
+from app.core.database import SessionLocal
+from app.core.security import hash_password
+from app.models import (
+    ActivityCatalogItem,
+    ActivityStatusHistory,
+    AuditEvent,
+    ClientCompany,
+    ProjectMembership,
+    ServiceActivity,
+    Site,
+    User,
+)
+
+
+def create_admin(email: str, full_name: str) -> None:
+    password = os.getenv("ADMIN_PASSWORD") or getpass.getpass("Contraseña (mínimo 12 caracteres): ")
+    with SessionLocal() as db:
+        _, project, role = bootstrap_master_data(db)
+        normalized_email = email.strip().lower()
+        user = db.scalar(select(User).where(User.email == normalized_email))
+        if user is None:
+            user = User(
+                email=normalized_email,
+                full_name=full_name.strip(),
+                password_hash=hash_password(password),
+            )
+            db.add(user)
+            db.flush()
+        else:
+            user.password_hash = hash_password(password)
+            user.is_active = True
+        membership = db.scalar(
+            select(ProjectMembership).where(
+                ProjectMembership.project_id == project.id,
+                ProjectMembership.user_id == user.id,
+            )
+        )
+        if membership is None:
+            db.add(ProjectMembership(project_id=project.id, user_id=user.id, role_id=role.id))
+        db.commit()
+        print(f"Administrador habilitado para el proyecto {project.code}: {normalized_email}")
+
+
+def seed_demo() -> None:
+    with SessionLocal() as db:
+        _, project, _ = bootstrap_master_data(db)
+        if db.scalar(
+            select(ServiceActivity.id).where(
+                ServiceActivity.project_id == project.id,
+                ServiceActivity.external_activity_id == "DEMO-ACT-001",
+            )
+        ):
+            print("Los datos sintéticos ya existen.")
+            return
+        user = db.scalar(select(User).order_by(User.created_at))
+        if user is None:
+            raise SystemExit("Cree primero un administrador con create-admin.")
+        company = ClientCompany(
+            project_id=project.id, tax_id="900000000-0", legal_name="Empresa Demostración S.A.S."
+        )
+        db.add(company)
+        db.flush()
+        site = Site(company_id=company.id, city="Bogotá", municipality_legacy="Bogotá D.C.")
+        catalog = ActivityCatalogItem(
+            project_id=project.id,
+            code="DEMO-HIG-001",
+            description="Medición higiénica sintética",
+            declared_minimum_points=Decimal("3"),
+            written_minimum_points=Decimal("3"),
+            review_status="DEMO",
+        )
+        db.add_all([site, catalog])
+        db.flush()
+        activity = ServiceActivity(
+            project_id=project.id,
+            company_id=company.id,
+            site_id=site.id,
+            catalog_item_id=catalog.id,
+            external_activity_id="DEMO-ACT-001",
+            legacy_ops="DEMO-OPS-001",
+            workflow_stage="SCHEDULED",
+            quality_status="READY",
+            description_snapshot="Medición higiénica sintética",
+            activity_code_snapshot=catalog.code,
+            authorized_points=Decimal("3"),
+            scheduled_date=date.today(),
+            positive_income_snapshot=Decimal("300000"),
+            oca_cost_snapshot=Decimal("150000"),
+        )
+        db.add(activity)
+        db.flush()
+        db.add_all(
+            [
+                ActivityStatusHistory(
+                    activity_id=activity.id,
+                    previous_status=None,
+                    new_status="SCHEDULED",
+                    changed_by_id=user.id,
+                    reason="Semilla sintética",
+                ),
+                AuditEvent(
+                    project_id=project.id,
+                    user_id=user.id,
+                    entity_type="service_activity",
+                    entity_id=activity.id,
+                    action="DEMO_SEEDED",
+                    reason="Semilla sintética",
+                    changes={},
+                ),
+            ]
+        )
+        db.commit()
+        print(f"Actividad sintética creada: {activity.id}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Administración local de SIG Positiva")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    admin = subparsers.add_parser("create-admin")
+    admin.add_argument("--email", required=True)
+    admin.add_argument("--name", default="Administrador local")
+    subparsers.add_parser("seed-demo")
+    arguments = parser.parse_args()
+    if arguments.command == "create-admin":
+        create_admin(arguments.email, arguments.name)
+    else:
+        seed_demo()
+
+
+if __name__ == "__main__":
+    main()

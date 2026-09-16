@@ -1,0 +1,14 @@
+services:
+  api:
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+    restart: unless-stopped
+    volumes: !override
+      - local_storage:/app/storage
+  web:
+    build:
+      context: ./frontend
+      target: production
+    ports: !override
+      - "5173:80"
+    volumes: !reset []
+    restart: unless-stopped
