@@ -15,8 +15,8 @@ test("alta nativa, asignación y procedimiento auditable", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Resumen del contrato" })).toBeVisible();
   await expect(page.getByRole("link", { name: /importar/i })).toHaveCount(0);
 
-  await page.getByRole("link", { name: "Equipos" }).click();
-  await expect(page.getByRole("heading", { name: "Equipos", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Inventario de equipos" }).click();
+  await expect(page.getByRole("heading", { name: "Inventario de equipos", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Equipos OCA" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Equipos freelance" })).toBeVisible();
   await page.getByRole("link", { name: "Resumen" }).click();

@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { api } from "./api";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { api, ApiError } from "./api";
 import type { Session } from "./types";
 
 interface AuthValue {
@@ -29,6 +29,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [projectId, setProjectIdState] = useState<string | null>(() =>
     localStorage.getItem(PROJECT_KEY),
   );
+  useEffect(() => {
+    const stored = loadSession();
+    if (!stored) return;
+    let active = true;
+    void api<Session>("/auth/me", {}, stored.access_token)
+      .then((next) => {
+        if (!active) return;
+        setSession(next);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        setProjectIdState((current) => {
+          const selected = current && next.projects.some((project) => project.id === current)
+            ? current
+            : next.projects[0]?.id ?? null;
+          if (selected) localStorage.setItem(PROJECT_KEY, selected);
+          else localStorage.removeItem(PROJECT_KEY);
+          return selected;
+        });
+      })
+      .catch((error: unknown) => {
+        if (!active || !(error instanceof ApiError) || error.status !== 401) return;
+        setSession(null);
+        setProjectIdState(null);
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(PROJECT_KEY);
+      });
+    return () => { active = false; };
+  }, []);
 
   const value = useMemo<AuthValue>(
     () => ({

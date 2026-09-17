@@ -10,7 +10,7 @@ const navigation = [
   ["/actividades", "Actividades", "list", "activity.read"],
   ["/actividades/nueva", "Nueva actividad", "add", "activity.create"],
   ["/equipo", "Equipo asesor", "team", "advisor.read"],
-  ["/equipos", "Equipos", "equipment", "equipment.read"],
+  ["/equipos", "Inventario de equipos", "equipment", "equipment.read"],
   ["/administracion", "Reglas y catálogo", "settings", "catalog.read"],
 ] as const;
 

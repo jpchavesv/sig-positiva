@@ -45,7 +45,7 @@ export function EquipmentPage() {
   const totals = summary.data!;
   return (
     <div className="stack-xl">
-      <div className="page-heading"><div><span className="eyebrow">Inventario y metrología</span><h1>Equipos</h1><p>Base interna de equipos OCA y freelance con seguimiento de calibración.</p></div><span className="result-count">{totals.total_active} equipos activos</span></div>
+      <div className="page-heading"><div><span className="eyebrow">Inventario y metrología</span><h1>Inventario de equipos</h1><p>Base interna de equipos OCA y freelance con seguimiento de calibración.</p></div><span className="result-count">{totals.total_active} equipos activos</span></div>
       <section className="metrics equipment-metrics">
         <article><span>Calibraciones vencidas</span><strong>{totals.overdue}</strong><small>Requieren gestión inmediata</small></article>
         <article><span>Próxima semana</span><strong>{totals.one_week}</strong><small>Vencen dentro de 7 días</small></article>
