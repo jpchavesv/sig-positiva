@@ -10,6 +10,8 @@ class DocumentStorage(Protocol):
 
     def read(self, key: str) -> bytes: ...
 
+    def delete(self, key: str) -> None: ...
+
 
 class LocalDocumentStorage:
     def __init__(self, root: Path) -> None:
@@ -30,6 +32,10 @@ class LocalDocumentStorage:
 
     def read(self, key: str) -> bytes:
         return self._path(key).read_bytes()
+
+    def delete(self, key: str) -> None:
+        path = self._path(key)
+        path.unlink(missing_ok=True)
 
 
 def sha256(content: bytes) -> str:

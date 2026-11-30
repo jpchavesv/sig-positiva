@@ -25,6 +25,7 @@ class EquipmentSourceRow:
     brand: str | None
     model: str | None
     serial_number: str
+    calibration_provider: str | None
     laboratory: str | None
     calibration_service: str | None
     certificate_number: str | None
@@ -155,6 +156,7 @@ def parse_equipment_workbook(content: bytes) -> tuple[list[EquipmentSourceRow], 
                 "brand": _text(sheet.cell(row_number, 4 if freelance else 3).value),
                 "model": _text(sheet.cell(row_number, 5 if freelance else 4).value),
                 "serial_number": serial_number,
+                "calibration_provider": laboratory,
                 "laboratory": laboratory,
                 "calibration_service": service,
                 "certificate_number": certificate,
@@ -199,6 +201,8 @@ def import_equipment_workbook(
             continue
         for field, value in values.items():
             setattr(equipment, field, value)
+        if row.ownership_type == "OCA":
+            equipment.responsible_advisor_id = None
         equipment.is_active = True
         updated += 1
 
@@ -229,7 +233,7 @@ def import_equipment_workbook(
     return EquipmentImportResult(len(rows), created, updated, deactivated, skipped)
 
 
-def _add_months(value: date, months: int) -> date:
+def add_months(value: date, months: int) -> date:
     month_index = value.month - 1 + months
     year = value.year + month_index // 12
     month = month_index % 12 + 1
@@ -245,8 +249,14 @@ def calibration_alert(due_date: date | None, today: date) -> CalibrationAlert:
         return CalibrationAlert("OVERDUE", "Calibración vencida", days)
     if days <= 7:
         return CalibrationAlert("ONE_WEEK", "Vence en una semana", days)
-    if due_date <= _add_months(today, 1):
+    if due_date <= add_months(today, 1):
         return CalibrationAlert("ONE_MONTH", "Vence en un mes", days)
-    if due_date <= _add_months(today, 2):
+    if due_date <= add_months(today, 2):
         return CalibrationAlert("TWO_MONTHS", "Vence en dos meses", days)
     return CalibrationAlert("CURRENT", "Calibración vigente", days)
+
+
+def calibration_status(due_date: date | None, today: date) -> str:
+    if due_date is None:
+        return "UNKNOWN"
+    return "EXPIRED" if due_date < today else "VALID"

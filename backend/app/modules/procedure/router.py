@@ -11,8 +11,15 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from app.core.dependencies import CurrentUser, DbSession, require_project_permission
 from app.core.errors import AppError
-from app.models import ActivityClosureCheck, ActivityProcedureTask, AuditEvent, ServiceActivity
+from app.models import (
+    ActivityClosureCheck,
+    ActivityProcedureTask,
+    AuditEvent,
+    ProcedureStepTemplate,
+    ServiceActivity,
+)
 from app.modules.procedure.service import DONE_STATUSES, instantiate_activity_controls
+from app.modules.workflow.service import ensure_activity_not_deleted
 from app.procedure_blueprint import PROCEDURE_VERSION
 from app.schemas import (
     ActivityProcedureResponse,
@@ -26,14 +33,16 @@ from app.schemas import (
 router = APIRouter(prefix="/activities", tags=["procedimiento"])
 
 
-def _activity(db: DbSession, project_id: uuid.UUID, activity_id: uuid.UUID) -> ServiceActivity:
-    activity = db.scalar(
-        select(ServiceActivity).where(
-            ServiceActivity.id == activity_id, ServiceActivity.project_id == project_id
-        )
+def _activity(
+    db: DbSession, project_id: uuid.UUID, activity_id: uuid.UUID, *, for_update: bool = False
+) -> ServiceActivity:
+    statement = select(ServiceActivity).where(
+        ServiceActivity.id == activity_id, ServiceActivity.project_id == project_id
     )
+    activity = db.scalar(statement.with_for_update() if for_update else statement)
     if activity is None:
         raise AppError("ACTIVITY_NOT_FOUND", "No existe la actividad", 404)
+    ensure_activity_not_deleted(activity)
     return activity
 
 
@@ -85,8 +94,12 @@ def get_activity_procedure(
     tasks = list(
         db.scalars(
             select(ActivityProcedureTask)
+            .join(ActivityProcedureTask.template)
             .options(selectinload(ActivityProcedureTask.template))
-            .where(ActivityProcedureTask.activity_id == activity.id)
+            .where(
+                ActivityProcedureTask.activity_id == activity.id,
+                ProcedureStepTemplate.is_active.is_(True),
+            )
             .order_by(ActivityProcedureTask.sequence)
         ).all()
     )
@@ -139,13 +152,15 @@ def update_procedure_task(
     user: CurrentUser,
 ) -> ProcedureTaskResponse:
     require_project_permission(db, user, project_id, "procedure.manage")
-    _activity(db, project_id, activity_id)
+    _activity(db, project_id, activity_id, for_update=True)
     task = db.scalar(
         select(ActivityProcedureTask)
+        .join(ActivityProcedureTask.template)
         .options(selectinload(ActivityProcedureTask.template))
         .where(
             ActivityProcedureTask.id == task_id,
             ActivityProcedureTask.activity_id == activity_id,
+            ProcedureStepTemplate.is_active.is_(True),
         )
     )
     if task is None:
@@ -213,7 +228,7 @@ def update_closure_check(
     user: CurrentUser,
 ) -> ClosureCheckResponse:
     require_project_permission(db, user, project_id, "procedure.manage")
-    _activity(db, project_id, activity_id)
+    _activity(db, project_id, activity_id, for_update=True)
     check = db.scalar(
         select(ActivityClosureCheck)
         .options(selectinload(ActivityClosureCheck.criterion))

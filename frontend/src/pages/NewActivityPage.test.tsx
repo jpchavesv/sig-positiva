@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { chooseOption } from "../test/chooseOption";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NewActivityPage } from "./NewActivityPage";
@@ -13,7 +14,7 @@ vi.mock("../api", async () => {
 
 vi.mock("../auth", () => ({
   useAuth: () => ({
-    session: { access_token: "test-token" },
+    session: { access_token: "test-token", projects: [{ id: "project-1", permission_codes: ["catalog.read", "catalog.manage"] }] },
     projectId: "project-1",
   }),
 }));
@@ -51,11 +52,7 @@ describe("NewActivityPage", () => {
 
   it("completa la descripción desde el catálogo y restringe los puntos a enteros", async () => {
     renderPage();
-    await screen.findByRole("option", { name: "ACT-001" });
-
-    fireEvent.change(screen.getByLabelText("Código de actividad"), {
-      target: { value: "ACT-001" },
-    });
+    await chooseOption(screen.getByLabelText("Código de actividad"), "001", "ACT-001");
 
     expect(screen.getByLabelText(/^Descripción/)).toHaveValue(catalog[0].description);
     expect(screen.getByLabelText(/^Descripción/)).toHaveAttribute("readonly");
@@ -68,11 +65,13 @@ describe("NewActivityPage", () => {
 
   it("identifica en rojo cada dato inválido", async () => {
     renderPage();
+    fireEvent.focus(screen.getByLabelText("Código de actividad"));
     await screen.findByRole("option", { name: "ACT-001" });
+    fireEvent.blur(screen.getByLabelText("Código de actividad"));
     fireEvent.change(screen.getByLabelText("Puntos autorizados"), {
       target: { value: "1.5" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Crear actividad y abrir procedimiento" }));
+    fireEvent.click(screen.getByRole("button", { name: "Crear actividad" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Revise los campos marcados en rojo");
     expect(screen.getByRole("spinbutton", { name: /^Puntos autorizados/ })).toHaveAttribute("aria-invalid", "true");
@@ -84,5 +83,22 @@ describe("NewActivityPage", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Descartar y cerrar" }));
     expect(await screen.findByRole("heading", { name: "Bandeja de actividades" })).toBeVisible();
+  });
+
+  it("permite registrar un código cuando el catálogo está vacío", async () => {
+    const created = { ...catalog[0], id: "catalog-2", code: "ACT-002" };
+    apiMock.mockImplementation((_url: string, options?: RequestInit) => (
+      options?.method === "POST" ? Promise.resolve(created) : Promise.resolve([])
+    ));
+    renderPage();
+    expect(await screen.findByText("No hay códigos registrados")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Registrar código" }));
+    const dialog = screen.getByRole("dialog", { name: "Registrar código de actividad" });
+    fireEvent.change(within(dialog).getByLabelText("Código"), { target: { value: "act-002" } });
+    fireEvent.change(within(dialog).getByLabelText("Descripción"), { target: { value: "Medición autorizada" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar código" }));
+
+    await waitFor(() => expect(screen.getByLabelText("Código de actividad")).toHaveValue("ACT-002"));
+    expect(screen.getByLabelText(/^Descripción/)).toHaveValue("Medición higiénica definida en el catálogo");
   });
 });

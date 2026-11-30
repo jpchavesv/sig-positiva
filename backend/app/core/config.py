@@ -12,7 +12,10 @@ class Settings(BaseSettings):
     app_name: str = "SIG Positiva"
     app_env: str = "development"
     app_timezone: str = "America/Bogota"
-    database_url: str = "postgresql+psycopg://sig_positiva:local@localhost:5432/sig_positiva"
+    database_url: str = (
+        "postgresql+psycopg://sig_positiva:change-me-for-local-development"
+        "@localhost:5432/sig_positiva"
+    )
     jwt_secret: str = "local-only-secret-change-before-sharing"
     jwt_expire_minutes: int = 480
     cors_origins: str = "http://localhost:5173"

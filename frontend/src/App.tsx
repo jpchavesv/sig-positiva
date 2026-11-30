@@ -9,6 +9,8 @@ import { EquipmentPage } from "./pages/EquipmentPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NewActivityPage } from "./pages/NewActivityPage";
 import { TeamPage } from "./pages/TeamPage";
+import { ReportsPage } from "./pages/ReportsPage";
+import { ReportDetailPage } from "./pages/ReportDetailPage";
 
 function PrivateLayout() {
   const { session } = useAuth();
@@ -24,6 +26,8 @@ export function App() {
         <Route path="actividades" element={<ActivitiesPage />} />
         <Route path="actividades/nueva" element={<NewActivityPage />} />
         <Route path="actividades/:activityId" element={<ActivityDetailPage />} />
+        <Route path="informes" element={<ReportsPage />} />
+        <Route path="informes/:reportId" element={<ReportDetailPage />} />
         <Route path="equipo" element={<TeamPage />} />
         <Route path="equipos" element={<EquipmentPage />} />
         <Route path="administracion" element={<AdminPage />} />

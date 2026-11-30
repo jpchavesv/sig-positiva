@@ -11,9 +11,11 @@ from sqlalchemy import select
 
 from app.bootstrap import bootstrap_master_data
 from app.core.database import SessionLocal
+from app.core.dependencies import require_project_permission
 from app.core.security import hash_password
 from app.models import (
     ActivityCatalogItem,
+    ActivityReport,
     ActivityStatusHistory,
     AuditEvent,
     ClientCompany,
@@ -23,6 +25,7 @@ from app.models import (
     User,
 )
 from app.modules.equipment.service import import_equipment_workbook
+from app.modules.reports.service import ensure_report
 
 
 def create_admin(email: str, full_name: str) -> None:
@@ -147,6 +150,26 @@ def import_equipment(file_path: str) -> None:
         )
 
 
+def sync_reports(actor_email: str) -> None:
+    with SessionLocal() as db:
+        _, project, _ = bootstrap_master_data(db)
+        user = db.scalar(select(User).where(
+            User.email == actor_email.strip().lower(), User.is_active.is_(True),
+        ))
+        if user is None:
+            raise SystemExit("El usuario indicado no está habilitado.")
+        require_project_permission(db, user, project.id, "report.manage")
+        activities = db.scalars(select(ServiceActivity).outerjoin(ActivityReport).where(
+            ServiceActivity.project_id == project.id, ServiceActivity.executed_points > 0,
+            ServiceActivity.workflow_stage != "DELETED", ActivityReport.id.is_(None),
+        )).all()
+        for activity in activities:
+            ensure_report(db, activity, user)
+        db.commit()
+        print(f"Seguimientos de informes creados: {len(activities)}. "
+              "Fechas históricas conservadas.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Administración local de SIG Positiva")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -156,11 +179,15 @@ def main() -> None:
     subparsers.add_parser("seed-demo")
     equipment = subparsers.add_parser("import-equipment")
     equipment.add_argument("--file", required=True)
+    reports = subparsers.add_parser("sync-reports")
+    reports.add_argument("--actor", required=True)
     arguments = parser.parse_args()
     if arguments.command == "create-admin":
         create_admin(arguments.email, arguments.name)
     elif arguments.command == "seed-demo":
         seed_demo()
+    elif arguments.command == "sync-reports":
+        sync_reports(arguments.actor)
     else:
         import_equipment(arguments.file)
 

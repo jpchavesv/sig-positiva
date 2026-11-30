@@ -29,8 +29,8 @@ describe("ProcedurePanel", () => {
         activity_id: "activity-1",
         procedure_version: 1,
         completed: 12,
-        total: 97,
-        progress_percent: 12,
+        total: 94,
+        progress_percent: 13,
         phases: [
           phase(1, "RECEPTION_VALIDATION", "Recepción y validación"),
           phase(2, "INTERNAL_RECORDS", "Registro en el SIG"),

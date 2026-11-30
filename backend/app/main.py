@@ -17,6 +17,7 @@ from app.bootstrap import bootstrap_master_data
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.errors import AppError
+from app.modules.advisors.router import router as advisors_router
 from app.modules.auth.router import router as auth_router
 from app.modules.catalog.router import router as catalog_router
 from app.modules.dashboard.router import router as dashboard_router
@@ -25,6 +26,7 @@ from app.modules.equipment.router import router as equipment_router
 from app.modules.intake.router import router as activities_router
 from app.modules.operations.router import router as operations_router
 from app.modules.procedure.router import router as procedure_router
+from app.modules.reports.router import router as reports_router
 
 
 class JsonFormatter(logging.Formatter):
@@ -66,8 +68,9 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_credentials=False,
-    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+    expose_headers=["X-Request-ID", "X-Total-Count"],
 )
 
 
@@ -183,8 +186,10 @@ for api_router in (
     activities_router,
     procedure_router,
     documents_router,
+    advisors_router,
     equipment_router,
     operations_router,
     catalog_router,
+    reports_router,
 ):
     app.include_router(api_router, prefix="/api/v1")

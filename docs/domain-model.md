@@ -63,7 +63,7 @@ erDiagram
 - El valor original, la hoja, fila y celdas de origen permanecen asociados al lote.
 - Costos y tarifas importados son snapshots y no cambian con nuevas versiones.
 - Una actividad nativa o migrada recibe exactamente una instancia por control vigente.
-- El procedimiento base contiene 12 etapas, 97 controles y 16 criterios de cierre.
+- El procedimiento base contiene 12 etapas, 94 controles activos y 16 criterios de cierre.
 - Las actividades históricas distinguen controles reconstruidos (`MIGRATED`) de verificaciones nuevas.
 - Un soporte se vincula a una entidad de la misma actividad y se registra en auditoría.
 

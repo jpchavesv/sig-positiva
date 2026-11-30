@@ -102,7 +102,9 @@ def bootstrap_procedure(db: Session, project_id: uuid.UUID) -> None:
         db.flush()
 
     for activity in db.scalars(
-        select(ServiceActivity).where(ServiceActivity.project_id == project_id)
+        select(ServiceActivity).where(
+            ServiceActivity.project_id == project_id, ServiceActivity.workflow_stage != "DELETED"
+        )
     ).all():
         instantiate_activity_controls(db, activity)
     db.commit()
@@ -183,10 +185,13 @@ def incomplete_tasks_through_phase(
 ) -> list[ActivityProcedureTask]:
     return list(
         db.scalars(
-            select(ActivityProcedureTask).where(
+            select(ActivityProcedureTask)
+            .join(ActivityProcedureTask.template)
+            .where(
                 ActivityProcedureTask.activity_id == activity_id,
                 ActivityProcedureTask.phase_order <= phase_order,
                 ActivityProcedureTask.status.not_in(DONE_STATUSES),
+                ProcedureStepTemplate.is_active.is_(True),
             )
         ).all()
     )

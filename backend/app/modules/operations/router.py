@@ -4,17 +4,27 @@ import uuid
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Request, status
+from fastapi import APIRouter, Request
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.core.dependencies import CurrentUser, DbSession, require_project_permission
 from app.core.errors import AppError
-from app.models import ActivityAssignment, AdvisorProfile, AuditEvent, ServiceActivity
+from app.models import (
+    ActivityAssignment,
+    ActivityReport,
+    AdvisorProfile,
+    AuditEvent,
+    ServiceActivity,
+)
+from app.modules.reports.service import reset_quality
+from app.modules.workflow.service import (
+    ASSIGNMENT_STAGES,
+    ensure_activity_not_deleted,
+    synchronize_operational_stage,
+)
 from app.schemas import (
-    AdvisorCreateRequest,
-    AdvisorResponse,
     AssignmentResponse,
     AssignmentUpsertRequest,
 )
@@ -40,65 +50,6 @@ def _assignment_response(assignment: ActivityAssignment) -> AssignmentResponse:
         accepted_at=assignment.accepted_at,
         version=assignment.version,
     )
-
-
-@router.get("/advisors", response_model=list[AdvisorResponse])
-def list_advisors(
-    project_id: uuid.UUID, db: DbSession, user: CurrentUser
-) -> list[AdvisorResponse]:
-    require_project_permission(db, user, project_id, "advisor.read")
-    advisors = db.scalars(
-        select(AdvisorProfile)
-        .where(AdvisorProfile.project_id == project_id, AdvisorProfile.is_active.is_(True))
-        .order_by(AdvisorProfile.full_name)
-    ).all()
-    return [AdvisorResponse.model_validate(advisor) for advisor in advisors]
-
-
-@router.post(
-    "/advisors", response_model=AdvisorResponse, status_code=status.HTTP_201_CREATED
-)
-def create_advisor(
-    project_id: uuid.UUID,
-    payload: AdvisorCreateRequest,
-    request: Request,
-    db: DbSession,
-    user: CurrentUser,
-) -> AdvisorResponse:
-    require_project_permission(db, user, project_id, "advisor.manage")
-    email = payload.email.strip().lower()
-    if db.scalar(
-        select(AdvisorProfile.id).where(
-            AdvisorProfile.project_id == project_id, AdvisorProfile.email == email
-        )
-    ):
-        raise AppError("ADVISOR_ALREADY_EXISTS", "Ya existe un asesor con ese correo", 409)
-    advisor = AdvisorProfile(
-        project_id=project_id,
-        full_name=payload.full_name.strip(),
-        email=email,
-        city=payload.city.strip() if payload.city else None,
-        license_number=payload.license_number.strip() if payload.license_number else None,
-        license_expires_on=payload.license_expires_on,
-        competencies=[item.strip() for item in payload.competencies if item.strip()],
-    )
-    db.add(advisor)
-    db.flush()
-    db.add(
-        AuditEvent(
-            project_id=project_id,
-            user_id=user.id,
-            entity_type="advisor_profile",
-            entity_id=advisor.id,
-            action="ADVISOR_CREATED",
-            reason="Alta de asesor en el SIG",
-            changes={"city": advisor.city, "competencies_count": len(advisor.competencies)},
-            request_id=getattr(request.state, "request_id", None),
-        )
-    )
-    db.commit()
-    db.refresh(advisor)
-    return AdvisorResponse.model_validate(advisor)
 
 
 @router.get("/activities/{activity_id}/assignment", response_model=AssignmentResponse | None)
@@ -141,6 +92,13 @@ def upsert_assignment(
     )
     if activity is None:
         raise AppError("ACTIVITY_NOT_FOUND", "No existe la actividad", 404)
+    ensure_activity_not_deleted(activity)
+    if activity.workflow_stage in {"CLOSED", "POINTS_RELEASED", "CANCELLED"}:
+        raise AppError("TERMINAL_ACTIVITY_LOCKED", "La actividad está cerrada o cancelada.", 422)
+    if activity.quality_status == "BLOCKED" and payload.status == "ACCEPTED":
+        raise AppError(
+            "OPEN_VALIDATION_ERRORS", "Resuelva los errores críticos antes de asignar.", 422
+        )
     advisor = db.scalar(
         select(AdvisorProfile).where(
             AdvisorProfile.id == payload.advisor_id,
@@ -211,7 +169,7 @@ def upsert_assignment(
         assignment.notes = payload.notes.strip() if payload.notes else None
     unassigned = payload.status == "CANCELLED"
     assignment.accepted_at = datetime.now(UTC) if payload.status == "ACCEPTED" else None
-    if unassigned:
+    if unassigned or payload.status == "REJECTED":
         activity.advisor_legacy = None
         activity.external_activity_id = None
         activity.equipment_source_legacy = None
@@ -227,7 +185,26 @@ def upsert_assignment(
         activity.scheduled_date = start.astimezone(BOGOTA).date()
         local_start = start.astimezone(BOGOTA)
         activity.scheduled_time_legacy = local_start.strftime("%H:%M")
-    db.flush()
+    synchronize_operational_stage(
+        db, activity, user,
+        "Asignación aceptada del higienista" if payload.status == "ACCEPTED"
+        else "Asignación pendiente de aceptación del higienista",
+        getattr(request.state, "request_id", None),
+        assignment=assignment,
+    )
+    if activity.workflow_stage in ASSIGNMENT_STAGES and payload.status != "ACCEPTED":
+        activity.assignment_status = "UNASSIGNED" if unassigned else payload.status
+    if previous.get("advisor_id") != str(advisor.id):
+        tracking = db.scalar(select(ActivityReport).where(
+            ActivityReport.activity_id == activity.id,
+        ))
+        if tracking:
+            reset_quality(db, tracking, user, "Cambió el profesional asignado a la actividad")
+    try:
+        db.flush()
+    except StaleDataError:
+        db.rollback()
+        raise AppError("VERSION_CONFLICT", "La programación fue modificada", 409) from None
     db.add(
         AuditEvent(
             project_id=project_id,

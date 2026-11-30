@@ -2,8 +2,9 @@ import { Link } from "react-router";
 import { colombianDate, statusLabels } from "../format";
 import type { Activity } from "../types";
 import { Badge } from "./Badge";
+import { Icon } from "./Icon";
 
-export function ActivityTable({ activities }: { activities: Activity[] }) {
+export function ActivityTable({ activities, onDelete }: { activities: Activity[]; onDelete?: (activity: Activity) => void }) {
   if (!activities.length) {
     return <div className="empty-state">No hay actividades para los filtros seleccionados.</div>;
   }
@@ -13,7 +14,7 @@ export function ActivityTable({ activities }: { activities: Activity[] }) {
         <thead>
           <tr>
             <th>Empresa</th><th>Actividad</th><th>Programación</th><th>Puntos</th>
-            <th>Etapa</th><th>Calidad</th><th><span className="sr-only">Abrir</span></th>
+            <th>Etapa</th><th><span className="sr-only">Abrir</span></th>
           </tr>
         </thead>
         <tbody>
@@ -24,8 +25,7 @@ export function ActivityTable({ activities }: { activities: Activity[] }) {
               <td>{colombianDate(activity.scheduled_date)}</td>
               <td>{activity.authorized_points ?? "—"}</td>
               <td><Badge value={statusLabels[activity.workflow_stage] ?? activity.workflow_stage} tone="blue" /></td>
-              <td><Badge value={activity.quality_status === "NEEDS_REVIEW" ? "Requiere revisión" : "Completa"} tone={activity.quality_status === "NEEDS_REVIEW" ? "warning" : "success"} /></td>
-              <td><Link className="table-link" to={`/actividades/${activity.id}`}>Ver detalle</Link></td>
+              <td><div className="activity-row-actions"><Link className="table-link" to={`/actividades/${activity.id}`}>Ver detalle</Link>{onDelete && <button type="button" className="secondary-button compact-button danger-button" aria-label={`Eliminar actividad ${activity.activity_code ?? "sin código"} de ${activity.company_name}`} onClick={() => onDelete(activity)}><Icon name="trash" />Eliminar</button>}</div></td>
             </tr>
           ))}
         </tbody>

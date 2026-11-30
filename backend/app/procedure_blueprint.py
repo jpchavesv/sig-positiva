@@ -109,8 +109,6 @@ PHASES: tuple[ProcedurePhaseSeed, ...] = (
         "Acceso, horario, personal, equipos e insumos reconfirmados antes de ejecutar.",
         (
             ("53", "Revisar actividades próximas"),
-            ("56", "Gestionar novedades previas"),
-            ("57", "Realizar alistamiento técnico y logístico"),
         ),
     ),
     ProcedurePhaseSeed(
@@ -121,7 +119,6 @@ PHASES: tuple[ProcedurePhaseSeed, ...] = (
         (
             ("58", "Ejecutar actividad"),
             ("59", "Gestionar anomalías en planta"),
-            ("60", "Controlar discrepancias frente a la orden"),
             ("61", "Informar ejecución"),
             ("62", "Registrar novedad"),
             ("63", "Reprogramar cuando corresponda"),

@@ -4,7 +4,7 @@
 
 - Alta nativa de autorización, empresa, sede, contacto y actividad.
 - Directorio de asesores y programación con aceptación expresa.
-- Procedimiento versionado de 12 etapas y 97 controles por actividad.
+- Procedimiento versionado de 12 etapas y 94 controles activos por actividad.
 - Estados `PENDING`, `IN_PROGRESS`, `COMPLETED`, `BLOCKED`, `NOT_APPLICABLE` y `MIGRATED`.
 - Soportes internos, notas, trazabilidad, control de versión y auditoría append-only.
 - Dieciséis criterios formales y compuerta de cierre.

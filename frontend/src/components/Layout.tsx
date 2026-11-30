@@ -3,15 +3,16 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router";
 import { api } from "../api";
 import { useAuth } from "../auth";
-import type { EquipmentNotificationSummary } from "../types";
+import type { EquipmentNotificationSummary, ReportSummary } from "../types";
 
 const navigation = [
   ["/", "Resumen", "grid", "dashboard.read"],
   ["/actividades", "Actividades", "list", "activity.read"],
   ["/actividades/nueva", "Nueva actividad", "add", "activity.create"],
+  ["/informes", "Seguimiento de informes", "list", "report.read"],
   ["/equipo", "Equipo asesor", "team", "advisor.read"],
   ["/equipos", "Inventario de equipos", "equipment", "equipment.read"],
-  ["/administracion", "Reglas y catálogo", "settings", "catalog.read"],
+  ["/administracion", "Catálogo", "settings", "catalog.read"],
 ] as const;
 
 export function Layout() {
@@ -23,6 +24,7 @@ export function Layout() {
     queryFn: () => api<EquipmentNotificationSummary>(`/equipment/notifications/summary?project_id=${projectId}`, {}, session!.access_token),
     enabled: Boolean(projectId && activeProject?.permission_codes.includes("equipment.read")),
   });
+  const reports = useQuery({ queryKey: ["report-summary", projectId], queryFn: () => api<ReportSummary>(`/reports/summary?project_id=${projectId}`, {}, session!.access_token), enabled: Boolean(projectId && activeProject?.permission_codes.includes("report.read")), refetchInterval: 60000 });
 
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
@@ -40,7 +42,7 @@ export function Layout() {
           {navigation.filter(([, , , permission]) => activeProject?.permission_codes.includes(permission)).map(([path, label, icon]) => (
             <NavLink key={path} to={path} end={path === "/"}>
               <span className={`nav-icon icon-${icon}`} aria-hidden="true" />
-              <span className="nav-label">{label}{path === "/equipos" && Boolean(equipmentNotifications.data?.actionable) && <b className="nav-alert-count">{equipmentNotifications.data!.actionable}</b>}</span>
+              <span className="nav-label">{label}{path === "/equipos" && Boolean(equipmentNotifications.data?.actionable) && <b className="nav-alert-count">{equipmentNotifications.data!.actionable}</b>}{path === "/informes" && Boolean(reports.data?.actionable) && <b className="nav-alert-count">{reports.data!.actionable}</b>}</span>
             </NavLink>
           ))}
         </nav>

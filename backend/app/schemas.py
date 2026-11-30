@@ -119,6 +119,93 @@ class ActivityCreateRequest(BaseModel):
     notes: str | None = Field(default=None, max_length=4000)
 
 
+class ActivityOperationalUpdateRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    activity_code: str = Field(min_length=1, max_length=100)
+    authorized_points: int = Field(gt=0, le=999_999_999_999)
+    ops: str | None = Field(default=None, max_length=120)
+    external_activity_number: str | None = Field(default=None, max_length=120)
+    eis_name: str | None = Field(default=None, max_length=200)
+    notes: str | None = Field(default=None, max_length=4000)
+    expected_version: int = Field(ge=1)
+
+
+class ExecutionPointsRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    authorized_points: int | None = Field(default=None, gt=0, le=9_999_999_999)
+    executed_points: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+    executed_on: date | None = None
+    reason: str = Field(min_length=3, max_length=2000)
+    expected_version: int = Field(ge=1)
+
+
+class PointsResolutionRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    resolution: Literal["REASSIGNED", "RELEASED"]
+    target_advisor_id: uuid.UUID | None = None
+    reason: str = Field(min_length=3, max_length=2000)
+    expected_version: int = Field(ge=1)
+
+
+class ActivityPointsResponse(BaseModel):
+    activity_id: uuid.UUID
+    authorized_points: Decimal | None
+    executed_points: Decimal | None
+    pending_points: Decimal | None
+    resolution_status: str
+    resolution_reason: str | None
+    resolution_advisor_id: uuid.UUID | None
+    resolved_at: datetime | None
+    version: int
+
+
+class ActivityOperationalUpdateResponse(BaseModel):
+    activity_id: uuid.UUID
+    version: int
+
+
+ActivityApprovalType = Literal["CLIENT_SIGNATURE", "EIS_APPROVAL", "LAB_APPROVAL"]
+
+
+class ActivityApprovalCheck(BaseModel):
+    code: ActivityApprovalType
+    label: str
+    completed: bool
+    completed_at: datetime | None
+
+
+class ActivityApprovalUpdate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    completed: bool
+    note: str | None = Field(default=None, max_length=2000)
+    expected_version: int = Field(ge=1)
+
+
+class ActivityApprovalsResponse(BaseModel):
+    activity_id: uuid.UUID
+    approvals: list[ActivityApprovalCheck]
+    all_approved: bool
+    workflow_stage: str
+    version: int
+
+
+class ActivityDeleteRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    reason: str = Field(min_length=3, max_length=2000)
+    expected_version: int = Field(ge=1)
+
+
+class ActivityDeleteResponse(BaseModel):
+    activity_id: uuid.UUID
+    workflow_stage: str
+    version: int
+
+
 class PaginatedActivities(BaseModel):
     items: list[ActivityListItem]
     page: int
@@ -136,6 +223,10 @@ class HistoryItem(ORMModel):
 
 
 class ActivityDetail(ActivityListItem):
+    executed_on: date | None = None
+    report_id: uuid.UUID | None = None
+    approvals: list[ActivityApprovalCheck]
+    all_approved: bool
     external_activity_number: str | None
     external_activity_id: str | None
     legacy_status_raw: str | None
@@ -149,6 +240,14 @@ class ActivityDetail(ActivityListItem):
     payables_status: str | None
     billing_status: str | None
     closure_status: str | None
+    executed_points: Decimal | None
+    pending_points: Decimal | None
+    points_resolution_status: str
+    points_resolution_reason: str | None
+    points_resolution_advisor_id: uuid.UUID | None
+    points_resolution_advisor_name: str | None
+    points_resolved_at: datetime | None
+    operational_notes: str | None
     scheduled_time_legacy: str | None
     advisor_legacy: str | None
     eis_legacy: str | None
@@ -245,6 +344,7 @@ class AttachmentResponse(ORMModel):
 
 class AdvisorCreateRequest(BaseModel):
     full_name: str = Field(min_length=2, max_length=160)
+    document_number: str = Field(min_length=1, max_length=120)
     email: str = Field(min_length=3, max_length=254)
     city: str | None = Field(default=None, max_length=120)
     license_number: str | None = Field(default=None, max_length=120)
@@ -252,9 +352,23 @@ class AdvisorCreateRequest(BaseModel):
     competencies: list[str] = Field(default_factory=list, max_length=100)
 
 
+class AdvisorUpdateRequest(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=160)
+    document_number: str | None = Field(default=None, min_length=1, max_length=120)
+    email: str | None = Field(default=None, min_length=3, max_length=254)
+    city: str | None = Field(default=None, max_length=120)
+    license_number: str | None = Field(default=None, max_length=120)
+    license_expires_on: date | None = None
+    competencies: list[str] | None = Field(default=None, max_length=100)
+    is_available: bool | None = None
+    is_active: bool | None = None
+    expected_version: int = Field(ge=1)
+
+
 class AdvisorResponse(ORMModel):
     id: uuid.UUID
     full_name: str
+    document_number: str | None
     email: str
     city: str | None
     license_number: str | None
@@ -262,16 +376,91 @@ class AdvisorResponse(ORMModel):
     competencies: list[str]
     is_available: bool
     is_active: bool
+    version: int
+
+
+AdvisorDocumentType = Literal[
+    "EPS_CERTIFICATE",
+    "ARL_CERTIFICATE",
+    "PROFESSIONAL_LICENSE",
+    "IDENTITY_DOCUMENT",
+]
+
+
+class AdvisorDocumentResponse(BaseModel):
+    id: uuid.UUID
+    advisor_id: uuid.UUID
+    document_type: AdvisorDocumentType
+    original_filename: str
+    detected_media_type: str
+    size_bytes: int
+    uploaded_by_id: uuid.UUID
+    created_at: datetime
+    replaced_at: datetime | None
+    is_current: bool
+
+
+class AdvisorDocumentStatus(BaseModel):
+    present_types: list[AdvisorDocumentType]
+    missing_types: list[AdvisorDocumentType]
+
+
+class AdvisorDetailResponse(AdvisorResponse):
+    documents: list[AdvisorDocumentResponse]
+    document_status: AdvisorDocumentStatus
+
+
+class EquipmentWarning(BaseModel):
+    code: str
+    reason: str
+    related_date: date | None
+
+
+class EquipmentUpdateRequest(BaseModel):
+    ownership_type: Literal["OCA", "FREELANCE"] | None = None
+    responsible_advisor_id: uuid.UUID | None = None
+    owner_name: str | None = Field(default=None, max_length=200)
+    equipment_name: str | None = Field(default=None, min_length=1, max_length=240)
+    brand: str | None = Field(default=None, max_length=160)
+    model: str | None = Field(default=None, max_length=160)
+    serial_number: str | None = Field(default=None, min_length=1, max_length=160)
+    calibration_provider: str | None = Field(default=None, max_length=200)
+    calibration_service: str | None = Field(default=None, max_length=200)
+    certificate_number: str | None = Field(default=None, max_length=160)
+    calibration_date: date | None = None
+    next_calibration_date: date | None = None
+    is_active: bool | None = None
+    expected_version: int = Field(ge=1)
+
+
+class EquipmentCreateRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    ownership_type: Literal["OCA", "FREELANCE"]
+    responsible_advisor_id: uuid.UUID | None = None
+    owner_name: str | None = Field(default=None, max_length=200)
+    equipment_name: str = Field(min_length=1, max_length=240)
+    brand: str | None = Field(default=None, max_length=160)
+    model: str | None = Field(default=None, max_length=160)
+    serial_number: str = Field(min_length=1, max_length=160)
+    calibration_provider: str | None = Field(default=None, max_length=200)
+    calibration_service: str | None = Field(default=None, max_length=200)
+    certificate_number: str | None = Field(default=None, max_length=160)
+    calibration_date: date | None = None
+    next_calibration_date: date | None = None
+    is_active: bool = True
 
 
 class EquipmentResponse(ORMModel):
     id: uuid.UUID
     ownership_type: Literal["OCA", "FREELANCE"]
+    responsible_advisor_id: uuid.UUID | None
     owner_name: str | None
     equipment_name: str
     brand: str | None
     model: str | None
     serial_number: str
+    calibration_provider: str | None
     laboratory: str | None
     calibration_service: str | None
     certificate_number: str | None
@@ -280,7 +469,10 @@ class EquipmentResponse(ORMModel):
     alert_level: str
     alert_label: str
     days_until_due: int | None
+    calibration_status: Literal["VALID", "EXPIRED", "UNKNOWN"]
+    warnings: list[EquipmentWarning]
     is_active: bool
+    version: int
 
 
 class EquipmentNotificationSummary(BaseModel):
@@ -322,6 +514,8 @@ class AssignmentResponse(BaseModel):
 
 
 class TransitionRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     new_status: str = Field(min_length=2, max_length=64)
     reason: str = Field(min_length=3, max_length=2000)
     expected_version: int = Field(ge=1)
@@ -341,6 +535,12 @@ class DashboardStage(BaseModel):
     count: int
 
 
+class DashboardAuthorizationSummary(BaseModel):
+    authorization_record: str
+    activity_count: int
+    positive_value_total: Decimal
+
+
 class DashboardResponse(BaseModel):
     total_activities: int
     needs_review: int
@@ -348,6 +548,8 @@ class DashboardResponse(BaseModel):
     procedure_completed: int
     procedure_total: int
     blocked_controls: int
+    positive_value_total: Decimal
+    authorization_summaries: list[DashboardAuthorizationSummary]
 
 
 class BusinessRuleResponse(ORMModel):
@@ -370,6 +572,26 @@ class CatalogItemResponse(ORMModel):
     declared_minimum_points: Decimal | None
     written_minimum_points: Decimal | None
     review_status: str
+    is_active: bool
+    version: int
+
+
+class CatalogItemCreateRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    code: str = Field(min_length=1, max_length=100)
+    description: str = Field(min_length=3, max_length=2000)
+    declared_minimum_points: Decimal | None = Field(
+        default=None, gt=0, max_digits=12, decimal_places=2,
+    )
+    written_minimum_points: Decimal | None = Field(
+        default=None, gt=0, max_digits=12, decimal_places=2,
+    )
+    is_active: bool = True
+
+
+class CatalogItemUpdateRequest(CatalogItemCreateRequest):
+    expected_version: int = Field(ge=1)
 
 
 class LegacyStatusMappingResponse(ORMModel):

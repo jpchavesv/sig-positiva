@@ -52,3 +52,23 @@ export function queryString(params: Record<string, string | number | undefined>)
   });
   return search.toString();
 }
+
+export async function documentBlob(path: string, token: string, signal?: AbortSignal): Promise<Blob> {
+  const response = await fetch(`${API_URL}${path}`, { headers: { Authorization: `Bearer ${token}` }, signal });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new Error(payload?.error?.message ?? "No fue posible abrir el documento");
+  }
+  return response.blob();
+}
+
+export function saveDocumentBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url; link.download = filename; document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function downloadDocument(path: string, filename: string, token: string): Promise<void> {
+  saveDocumentBlob(await documentBlob(path, token), filename);
+}

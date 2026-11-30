@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import uuid
 from typing import Annotated
-from urllib.parse import quote
 
 from fastapi import APIRouter, File, Form, Request, Response, UploadFile, status
 from sqlalchemy import or_, select
 
 from app.core.config import get_settings
 from app.core.dependencies import CurrentUser, DbSession, require_project_permission
+from app.core.document_response import document_response
 from app.core.errors import AppError
 from app.core.storage import LocalDocumentStorage, sha256
 from app.models import (
@@ -18,6 +18,7 @@ from app.models import (
     AuditEvent,
     ServiceActivity,
 )
+from app.modules.workflow.service import ensure_activity_not_deleted
 from app.schemas import AttachmentResponse
 
 router = APIRouter(tags=["soportes"])
@@ -25,15 +26,15 @@ ENTITY_TYPES = {"ACTIVITY", "PROCEDURE_TASK", "CLOSURE_CHECK"}
 
 
 def _require_activity(
-    db: DbSession, project_id: uuid.UUID, activity_id: uuid.UUID
+    db: DbSession, project_id: uuid.UUID, activity_id: uuid.UUID, *, for_update: bool = False
 ) -> ServiceActivity:
-    activity = db.scalar(
-        select(ServiceActivity).where(
-            ServiceActivity.id == activity_id, ServiceActivity.project_id == project_id
-        )
+    statement = select(ServiceActivity).where(
+        ServiceActivity.id == activity_id, ServiceActivity.project_id == project_id
     )
+    activity = db.scalar(statement.with_for_update() if for_update else statement)
     if activity is None:
         raise AppError("ACTIVITY_NOT_FOUND", "No existe la actividad", 404)
+    ensure_activity_not_deleted(activity)
     return activity
 
 
@@ -82,10 +83,8 @@ def list_attachments(
             Attachment.project_id == project_id,
             or_(
                 (Attachment.entity_type == "ACTIVITY") & (Attachment.entity_id == activity_id),
-                (Attachment.entity_type == "PROCEDURE_TASK")
-                & (Attachment.entity_id.in_(task_ids)),
-                (Attachment.entity_type == "CLOSURE_CHECK")
-                & (Attachment.entity_id.in_(check_ids)),
+                (Attachment.entity_type == "PROCEDURE_TASK") & (Attachment.entity_id.in_(task_ids)),
+                (Attachment.entity_type == "CLOSURE_CHECK") & (Attachment.entity_id.in_(check_ids)),
             ),
         )
         .order_by(Attachment.created_at.desc())
@@ -109,7 +108,7 @@ async def upload_attachment(
     user: CurrentUser,
 ) -> AttachmentResponse:
     require_project_permission(db, user, project_id, "procedure.manage")
-    _require_activity(db, project_id, activity_id)
+    _require_activity(db, project_id, activity_id, for_update=True)
     normalized_type = entity_type.strip().upper()
     if normalized_type not in ENTITY_TYPES:
         raise AppError("INVALID_ATTACHMENT_ENTITY", "Tipo de soporte no permitido", 422)
@@ -164,6 +163,7 @@ def download_attachment(
     project_id: uuid.UUID,
     db: DbSession,
     user: CurrentUser,
+    preview: bool = False,
 ) -> Response:
     require_project_permission(db, user, project_id, "procedure.read")
     _require_activity(db, project_id, activity_id)
@@ -175,10 +175,12 @@ def download_attachment(
     if attachment is None:
         raise AppError("ATTACHMENT_NOT_FOUND", "No existe el soporte", 404)
     _validate_entity(db, activity_id, attachment.entity_type, attachment.entity_id)
-    content = LocalDocumentStorage(get_settings().storage_path).read(attachment.storage_key)
-    filename = quote(attachment.original_filename)
-    return Response(
-        content=content,
-        media_type=attachment.media_type or "application/octet-stream",
-        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{filename}"},
+    try:
+        content = LocalDocumentStorage(get_settings().storage_path).read(attachment.storage_key)
+    except FileNotFoundError:
+        raise AppError(
+            "DOCUMENT_UNAVAILABLE", "El archivo no está disponible en el almacenamiento.", 404
+        ) from None
+    return document_response(
+        content, attachment.original_filename, attachment.media_type, preview=preview
     )

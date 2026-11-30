@@ -6,7 +6,7 @@ SIG Positiva reemplaza la operación diaria sobre Excel por un flujo transaccion
 
 - Inicio de sesión local con Argon2id y permisos por capacidad.
 - Alta directa de actividades, empresas, sedes, contactos, autorizaciones y catálogo.
-- Las 12 etapas y los 97 controles del procedimiento se crean automáticamente por actividad.
+- Las 12 etapas y los 94 controles activos del procedimiento se crean automáticamente por actividad.
 - Los 16 criterios de cierre funcionan como compuerta formal antes de cerrar.
 - Directorio de asesores, aceptación, fecha, horario y lugar de la programación.
 - Reasignación o desasignación de asesores sin borrar el historial operativo.
@@ -56,7 +56,7 @@ En Windows sin `make`, ejecute los comandos equivalentes definidos en `Makefile`
 
 ## Operación nativa
 
-El menú principal permite crear una actividad, administrar el equipo asesor y consultar los equipos de medición. Al crearla se instancian 97 controles y 16 criterios de cierre. Cada control admite estado, nota, evidencia textual y archivo interno; los cambios generan auditoría. La asignación aceptada y los controles terminados o justificados habilitan las transiciones posteriores.
+El menú principal permite crear una actividad, administrar el equipo asesor y consultar los equipos de medición. Al crearla se instancian 94 controles activos y 16 criterios de cierre. Cada control admite estado, nota, evidencia textual y archivo interno; los cambios generan auditoría. La asignación aceptada y los controles terminados o justificados habilitan las transiciones posteriores.
 
 ## Migración histórica
 

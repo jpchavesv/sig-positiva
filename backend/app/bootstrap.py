@@ -18,11 +18,16 @@ WORKFLOW_STATUSES = {
     "RECEIVED": "Recibida",
     "VALIDATION_PENDING": "Validación pendiente",
     "READY_TO_ASSIGN": "Lista para asignar",
-    "ASSIGNMENT_IN_PROGRESS": "Asignación en proceso",
-    "SCHEDULED": "Programada",
+    "ASSIGNMENT_IN_PROGRESS": "Proceso de asignación",
+    "SCHEDULED": "Asignada al higienista",
     "IN_EXECUTION": "En ejecución",
     "EXECUTION_NOVELTY": "Novedad de ejecución",
-    "ACTA_PENDING": "Acta pendiente",
+    "EXECUTED": "Ejecutada",
+    "APPROVALS_PENDING": "Firma y aprobaciones pendientes",
+    "DELETED": "Eliminada",
+    "ACTA_PENDING": "Pendiente firma cliente",
+    "EIS_APPROVAL_PENDING": "Pendiente aprobación EIS",
+    "LAB_APPROVAL_PENDING": "Pendiente aprobación laboratorio",
     "REPORT_PENDING": "Informe pendiente",
     "INTERNAL_REVIEW": "Revisión interna",
     "CORRECTION_PENDING": "Corrección pendiente",
@@ -38,9 +43,14 @@ WORKFLOW_STATUSES = {
 }
 
 PERMISSIONS = {
+    "report.read": "Consultar seguimiento de informes",
+    "report.manage": "Registrar informes y entregas",
+    "report.review": "Auditar calidad de informes",
     "dashboard.read": "Consultar dashboard",
     "activity.read": "Consultar actividades",
     "activity.create": "Crear actividades nativas",
+    "activity.manage": "Editar datos operativos de actividades",
+    "activity.delete": "Eliminar actividades conservando su historial",
     "activity.transition": "Cambiar estado de actividades",
     "procedure.read": "Consultar el procedimiento de una actividad",
     "procedure.manage": "Gestionar tareas y criterios del procedimiento",
@@ -57,9 +67,11 @@ ROLE_PERMISSIONS = {
     "ADMIN": set(PERMISSIONS),
     "PROJECT_DIRECTION": set(PERMISSIONS),
     "PROGRAMMER": {
+        "report.read", "report.manage",
         "dashboard.read",
         "activity.read",
         "activity.create",
+        "activity.manage",
         "activity.transition",
         "procedure.read",
         "procedure.manage",
@@ -71,6 +83,7 @@ ROLE_PERMISSIONS = {
         "catalog.read",
     },
     "TECH_REVIEWER": {
+        "report.read", "report.manage", "report.review",
         "dashboard.read",
         "activity.read",
         "activity.transition",
@@ -81,6 +94,7 @@ ROLE_PERMISSIONS = {
         "catalog.read",
     },
     "ADVISOR": {
+        "report.read", "report.manage",
         "dashboard.read",
         "activity.read",
         "activity.transition",
@@ -96,6 +110,7 @@ ROLE_PERMISSIONS = {
         "equipment.read",
     },
     "BILLING": {
+        "report.read",
         "dashboard.read",
         "activity.read",
         "activity.transition",
@@ -103,6 +118,7 @@ ROLE_PERMISSIONS = {
         "procedure.manage",
     },
     "AUDITOR": {
+        "report.read",
         "dashboard.read",
         "activity.read",
         "procedure.read",
@@ -184,12 +200,16 @@ PENDING_RULES = (
 
 def bootstrap_master_data(db: Session) -> tuple[Organization, Project, Role]:
     for code, label in WORKFLOW_STATUSES.items():
-        if db.get(WorkflowStatus, code) is None:
+        workflow_status = db.get(WorkflowStatus, code)
+        if workflow_status is None:
             db.add(
                 WorkflowStatus(
-                    code=code, label=label, is_terminal=code in {"CLOSED", "POINTS_RELEASED"}
+                    code=code, label=label,
+                    is_terminal=code in {"CLOSED", "POINTS_RELEASED", "DELETED"}
                 )
             )
+        else:
+            workflow_status.label = label
     permission_models: dict[str, Permission] = {}
     for code, description in PERMISSIONS.items():
         model = db.scalar(select(Permission).where(Permission.code == code))

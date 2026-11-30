@@ -52,7 +52,28 @@ export interface ActivityPage {
   pages: number;
 }
 
+export type ActivityApprovalCode = "CLIENT_SIGNATURE" | "EIS_APPROVAL" | "LAB_APPROVAL";
+
+export interface ActivityApproval {
+  code: ActivityApprovalCode;
+  label: string;
+  completed: boolean;
+  completed_at: string | null;
+}
+
+export interface ActivityApprovalsResponse {
+  activity_id: string;
+  approvals: ActivityApproval[];
+  all_approved: boolean;
+  workflow_stage: string;
+  version: number;
+}
+
 export interface ActivityDetail extends Activity {
+  executed_on?: string | null;
+  report_id?: string | null;
+  approvals: ActivityApproval[];
+  all_approved: boolean;
   external_activity_number: string | null;
   external_activity_id: string | null;
   legacy_status_raw: string | null;
@@ -66,6 +87,14 @@ export interface ActivityDetail extends Activity {
   payables_status: string | null;
   billing_status: string | null;
   closure_status: string | null;
+  executed_points: string | null;
+  pending_points: string | null;
+  points_resolution_status: string;
+  points_resolution_reason: string | null;
+  points_resolution_advisor_id: string | null;
+  points_resolution_advisor_name: string | null;
+  points_resolved_at: string | null;
+  operational_notes: string | null;
   scheduled_time_legacy: string | null;
   advisor_legacy: string | null;
   eis_legacy: string | null;
@@ -95,6 +124,34 @@ export interface ActivityDetail extends Activity {
     legacy_snapshot?: boolean;
   };
 }
+
+export interface ReportSummary {
+  total: number; pending_delivery: number; warning: number; due_today: number; overdue: number;
+  unknown_execution_date: number; quality_pending: number; corrections: number; approved: number; actionable: number;
+}
+export interface ReportItem {
+  delivery_status?: string; quality_status?: string; quality_version?: number;
+  id: string; activity_id: string; activity_code: string | null; company_name: string; ops: string | null;
+  advisor_name: string | null; status: string; executed_on: string | null; warning_on: string | null;
+  due_on: string | null; delivered_on: string | null; alert: string; days_elapsed: number | null; version: number;
+}
+export interface ReportAuditData {
+  company_name?: string | null; tax_id?: string | null; ops?: string | null; executive_name?: string | null;
+  reported_points?: string | null; results_points?: string | null; methodology_serial?: string | null;
+  certificate_serial?: string | null; certificate_issued_on?: string | null; certificate_expires_on?: string | null;
+  license_number?: string | null; license_expires_on?: string | null;
+}
+export interface ReportCheck {
+  code: string; label: string; instruction: string; status: string; note: string | null; checked_at: string | null;
+}
+export interface ReportDetail extends ReportItem {
+  equipment_id: string | null; audit_data: ReportAuditData; notes: string | null; delivery_reference: string | null;
+  reviewed_at: string | null; reference: Record<string, string | null>; checks: ReportCheck[];
+  attachments: Array<{ id: string; original_filename: string; created_at: string }>;
+  issues: DataQualityIssue[];
+  history: Array<{ id: string; action: string; reason: string | null; created_at: string }>;
+}
+export interface ReportPage { items: ReportItem[]; total: number; page: number; pages: number; summary: ReportSummary }
 
 export interface ProcedureTask {
   id: string;
@@ -150,6 +207,7 @@ export interface ActivityProcedure {
 export interface Advisor {
   id: string;
   full_name: string;
+  document_number: string | null;
   email: string;
   city: string | null;
   license_number: string | null;
@@ -157,6 +215,34 @@ export interface Advisor {
   competencies: string[];
   is_available: boolean;
   is_active: boolean;
+  version: number;
+}
+
+export type AdvisorDocumentType =
+  | "EPS_CERTIFICATE"
+  | "ARL_CERTIFICATE"
+  | "PROFESSIONAL_LICENSE"
+  | "IDENTITY_DOCUMENT";
+
+export interface AdvisorDocument {
+  id: string;
+  advisor_id: string;
+  document_type: AdvisorDocumentType;
+  original_filename: string;
+  detected_media_type: string;
+  size_bytes: number;
+  uploaded_by_id: string;
+  created_at: string;
+  replaced_at: string | null;
+  is_current: boolean;
+}
+
+export interface AdvisorDetail extends Advisor {
+  documents: AdvisorDocument[];
+  document_status: {
+    present_types: AdvisorDocumentType[];
+    missing_types: AdvisorDocumentType[];
+  };
 }
 
 export interface Assignment {
@@ -179,11 +265,13 @@ export interface Assignment {
 export interface Equipment {
   id: string;
   ownership_type: "OCA" | "FREELANCE";
+  responsible_advisor_id: string | null;
   owner_name: string | null;
   equipment_name: string;
   brand: string | null;
   model: string | null;
   serial_number: string;
+  calibration_provider: string | null;
   laboratory: string | null;
   calibration_service: string | null;
   certificate_number: string | null;
@@ -192,7 +280,14 @@ export interface Equipment {
   alert_level: "OVERDUE" | "ONE_WEEK" | "ONE_MONTH" | "TWO_MONTHS" | "CURRENT" | "NO_DATE";
   alert_label: string;
   days_until_due: number | null;
+  calibration_status: "VALID" | "EXPIRED" | "UNKNOWN";
+  warnings: Array<{
+    code: string;
+    reason: string;
+    related_date: string | null;
+  }>;
   is_active: boolean;
+  version: number;
 }
 
 export interface EquipmentNotificationSummary {
@@ -223,6 +318,12 @@ export interface Dashboard {
   procedure_completed: number;
   procedure_total: number;
   blocked_controls: number;
+  positive_value_total: string;
+  authorization_summaries: Array<{
+    authorization_record: string;
+    activity_count: number;
+    positive_value_total: string;
+  }>;
 }
 
 export interface BusinessRule {
@@ -245,4 +346,6 @@ export interface CatalogItem {
   declared_minimum_points: string | null;
   written_minimum_points: string | null;
   review_status: string;
+  is_active: boolean;
+  version: number;
 }

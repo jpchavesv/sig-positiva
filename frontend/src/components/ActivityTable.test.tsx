@@ -17,11 +17,11 @@ const activity = {
 };
 
 describe("ActivityTable", () => {
-  it("presenta empresa, estado, calidad y enlace de detalle", () => {
+  it("presenta empresa, estado y enlace de detalle; calidad se consulta en informes", () => {
     render(<MemoryRouter><ActivityTable activities={[activity]} /></MemoryRouter>);
     expect(screen.getByText("Empresa Sintética")).toBeInTheDocument();
-    expect(screen.getByText("Programada")).toBeInTheDocument();
-    expect(screen.getByText("Requiere revisión")).toBeInTheDocument();
+    expect(screen.getByText("Asignada al higienista")).toBeInTheDocument();
+    expect(screen.queryByText("Requiere revisión")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ver detalle" })).toHaveAttribute(
       "href", `/actividades/${activity.id}`,
     );

@@ -1,8 +1,11 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { SearchableSelect } from "../components/SearchableSelect";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
+import { Icon } from "../components/Icon";
+import { SidePanel } from "../components/SidePanel";
 import type { Activity, CatalogItem } from "../types";
 
 const today = new Date().toISOString().slice(0, 10);
@@ -95,11 +98,16 @@ function serverErrors(error: unknown): FieldErrors {
 
 export function NewActivityPage() {
   const { session, projectId } = useAuth();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const activeProject = session?.projects?.find((project) => project.id === projectId);
+  const canManageCatalog = Boolean(activeProject?.permission_codes.includes("catalog.manage"));
   const [form, setForm] = useState<ActivityForm>(initialForm);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [validationNotice, setValidationNotice] = useState(false);
   const [alisstaSupport, setAlisstaSupport] = useState<File | null>(null);
+  const [registeringCode, setRegisteringCode] = useState(false);
+  const [catalogDraft, setCatalogDraft] = useState({ code: "", description: "", minimum_points: "" });
   const catalog = useQuery({
     queryKey: ["catalog", projectId],
     queryFn: () => api<CatalogItem[]>(`/catalog/activities?project_id=${projectId}`, {}, session!.access_token),
@@ -124,6 +132,33 @@ export function NewActivityPage() {
       const parsed = serverErrors(error);
       setFieldErrors(parsed);
       setValidationNotice(Object.keys(parsed).length > 0);
+    },
+  });
+  const createCatalogItem = useMutation({
+    mutationFn: () => api<CatalogItem>(
+      `/catalog/activities?project_id=${projectId}`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          code: catalogDraft.code.trim(),
+          description: catalogDraft.description.trim(),
+          declared_minimum_points: catalogDraft.minimum_points ? Number(catalogDraft.minimum_points) : null,
+          written_minimum_points: catalogDraft.minimum_points ? Number(catalogDraft.minimum_points) : null,
+        }),
+      },
+      session!.access_token,
+    ),
+    onSuccess: (item) => {
+      queryClient.setQueryData<CatalogItem[]>(["catalog", projectId], (current) => (
+        [...(current ?? []), item].sort((left, right) => left.code.localeCompare(right.code, "es"))
+      ));
+      setForm((current) => ({
+        ...current,
+        activity_code: item.code,
+        activity_description: item.description ?? "",
+      }));
+      setCatalogDraft({ code: "", description: "", minimum_points: "" });
+      setRegisteringCode(false);
     },
   });
 
@@ -159,7 +194,7 @@ export function NewActivityPage() {
     setValidationNotice(Object.keys(errors).length > 0);
     if (Object.keys(errors).length) {
       const firstField = Object.keys(errors)[0];
-      document.querySelector<HTMLElement>(`[name="${firstField}"]`)?.focus();
+      document.querySelector<HTMLElement>(`[name="${firstField}"]:not([type="hidden"]), [data-field-name="${firstField}"]`)?.focus();
       return;
     }
     create.mutate();
@@ -171,7 +206,7 @@ export function NewActivityPage() {
   return (
     <div className="stack-xl">
       <div className="page-heading">
-        <div><span className="eyebrow">Alta nativa</span><h1>Nueva actividad</h1><p>La actividad nace en el SIG con sus 97 controles y 16 criterios de cierre.</p></div>
+        <div><span className="eyebrow">Alta nativa</span><h1>Nueva actividad</h1><p>Registre la autorización, la empresa y el alcance de la actividad.</p></div>
         <button type="button" className="secondary-button" onClick={() => navigate("/actividades")}>Descartar y cerrar</button>
       </div>
       <form className="stack-lg" onSubmit={submit} noValidate>
@@ -198,7 +233,10 @@ export function NewActivityPage() {
         </section>
         <section className="panel form-grid">
           <div className="form-section-title"><span className="eyebrow">3. Alcance</span><h2>Actividad autorizada</h2></div>
-          <label className={fieldClass("activity_code")}>Código de actividad<select name="activity_code" aria-invalid={invalid("activity_code")} value={form.activity_code} onChange={(event) => selectActivityCode(event.target.value)}><option value="">Seleccione un código</option>{catalog.data?.map((item) => <option key={item.id} value={item.code}>{item.code}</option>)}</select><ValidationMessage>{fieldErrors.activity_code}</ValidationMessage></label>
+          {catalog.isLoading && <div className="loading span-2">Cargando códigos de actividad…</div>}
+          {catalog.error && <div className="alert alert-error span-2" role="alert">No fue posible cargar el catálogo. <button type="button" className="link-button" onClick={() => void catalog.refetch()}>Reintentar</button></div>}
+          {!catalog.isLoading && !catalog.error && !catalog.data?.length && <div className="alert alert-warning contract-alert span-2" role="status"><Icon name="warning" /><div><strong>No hay códigos registrados</strong><span>El catálogo quedó vacío. Registre un código autorizado para poder crear actividades.</span>{canManageCatalog && <button type="button" className="secondary-button compact-button" onClick={() => setRegisteringCode(true)}><Icon name="plus" />Registrar código</button>}</div></div>}
+          <label className={fieldClass("activity_code")}>Código de actividad<SearchableSelect name="activity_code" aria-invalid={invalid("activity_code")} value={form.activity_code} onChange={(event) => selectActivityCode(event.target.value)}><option value="">Seleccione un código</option>{catalog.data?.map((item) => <option key={item.id} value={item.code}>{item.code}</option>)}</SearchableSelect><ValidationMessage>{fieldErrors.activity_code}</ValidationMessage></label>
           <label className={fieldClass("authorized_points")}>Puntos autorizados<input name="authorized_points" aria-invalid={invalid("authorized_points")} inputMode="numeric" type="number" min="1" step="1" value={form.authorized_points} onChange={(event) => update("authorized_points", event.target.value)} /><ValidationMessage>{fieldErrors.authorized_points}</ValidationMessage></label>
           <label className={`span-2 ${fieldClass("activity_description") ?? ""}`}>Descripción<textarea name="activity_description" aria-invalid={invalid("activity_description")} readOnly rows={3} value={form.activity_description} /><small className="form-note">Se completa automáticamente desde el catálogo interno.</small><ValidationMessage>{fieldErrors.activity_description}</ValidationMessage></label>
           <label className={`span-2 ${fieldClass("alissta_support") ?? ""}`}>Soporte PDF de ALISSTA<input name="alissta_support" aria-invalid={invalid("alissta_support")} type="file" accept="application/pdf,.pdf" onChange={(event) => { setAlisstaSupport(event.target.files?.[0] ?? null); setFieldErrors((current) => { const next = { ...current }; delete next.alissta_support; return next; }); }} /><small className="form-note">Este soporte consolida y completa los 12 controles de recepción y validación.</small><ValidationMessage>{fieldErrors.alissta_support}</ValidationMessage></label>
@@ -206,8 +244,14 @@ export function NewActivityPage() {
         </section>
         {validationNotice && <div className="alert alert-error" role="alert">Revise los campos marcados en rojo.</div>}
         {create.error && !validationNotice && <div className="alert alert-error" role="alert">{create.error.message}</div>}
-        <div className="button-row form-actions"><button type="button" className="secondary-button" onClick={() => navigate("/actividades")}>Cancelar</button><button className="primary-button" disabled={create.isPending}>{create.isPending ? "Creando…" : "Crear actividad y abrir procedimiento"}</button></div>
+        <div className="button-row form-actions"><button type="button" className="secondary-button" onClick={() => navigate("/actividades")}>Cancelar</button><button className="primary-button" disabled={create.isPending}>{create.isPending ? "Creando…" : "Crear actividad"}</button></div>
       </form>
+      <SidePanel open={registeringCode} onClose={() => { if (!createCatalogItem.isPending) setRegisteringCode(false); }} title="Registrar código de actividad" subtitle="El código quedará disponible inmediatamente en la asignación" footer={<><span className="panel-limit-note"><Icon name="info" />El registro queda marcado como provisional para revisión administrativa.</span><button type="submit" form="catalog-code-form" className="primary-button" disabled={createCatalogItem.isPending}><Icon name="check" />{createCatalogItem.isPending ? "Guardando…" : "Guardar código"}</button></>}>
+        <form id="catalog-code-form" className="drawer-form" onSubmit={(event) => { event.preventDefault(); createCatalogItem.mutate(); }}>
+          {createCatalogItem.error && <div className="alert alert-error" role="alert">{createCatalogItem.error.message}</div>}
+          <fieldset><legend>Datos del catálogo</legend><div className="form-grid"><label className="span-2">Código<input required maxLength={100} value={catalogDraft.code} onChange={(event) => setCatalogDraft((current) => ({ ...current, code: event.target.value.toUpperCase() }))} placeholder="Ej. HIG-001" /></label><label className="span-2">Descripción<textarea required minLength={3} rows={4} value={catalogDraft.description} onChange={(event) => setCatalogDraft((current) => ({ ...current, description: event.target.value }))} /></label><label className="span-2">Mínimo de puntos<input type="number" min="0.01" step="0.01" value={catalogDraft.minimum_points} onChange={(event) => setCatalogDraft((current) => ({ ...current, minimum_points: event.target.value }))} /><small className="form-note">Opcional. Se aplicará como mínimo operativo y técnico inicial.</small></label></div></fieldset>
+        </form>
+      </SidePanel>
     </div>
   );
 }

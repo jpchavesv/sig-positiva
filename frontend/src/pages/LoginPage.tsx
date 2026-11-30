@@ -23,7 +23,7 @@ export function LoginPage() {
       <section className="login-aside">
         <div className="brand brand-large"><span className="brand-mark">SP</span><span><strong>SIG Positiva</strong><small>Control operativo OCA</small></span></div>
         <div><span className="eyebrow">Trazabilidad de punta a punta</span><h1>Cada actividad, soporte y decisión en un solo lugar.</h1><p>Asigne, programe, ejecute, haga seguimiento, apruebe, facture y cierre directamente en el SIG.</p></div>
-        <div className="login-feature"><span>01</span><p><strong>Procedimiento integrado</strong>Doce etapas y 97 controles por actividad.</p></div>
+        <div className="login-feature"><span>01</span><p><strong>Procedimiento integrado</strong>Doce etapas y 94 controles por actividad.</p></div>
         <div className="login-feature"><span>02</span><p><strong>Gestión verificable</strong>Asignación, evidencias, estados y cierre auditados.</p></div>
       </section>
       <section className="login-form-wrap">

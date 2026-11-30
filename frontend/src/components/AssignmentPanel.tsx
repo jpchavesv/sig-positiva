@@ -1,3 +1,4 @@
+import { SearchableSelect } from "./SearchableSelect";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api } from "../api";
@@ -13,13 +14,15 @@ function AssignmentForm({ activityId, projectId, token, advisors, assignment }: 
   const client = useQueryClient();
   const [editing, setEditing] = useState(assignment === null);
   const locked = assignment !== null && !editing;
-  const unassigned = assignment?.status === "CANCELLED";
-  const [form, setForm] = useState({ advisor_id: assignment?.advisor_id ?? "", external_activity_id: assignment?.external_activity_id ?? "", status: assignment?.status ?? "PROPOSED", uses_oca_equipment: assignment ? (assignment.uses_oca_equipment ? "YES" : "NO") : "", scheduled_start: assignment ? localInput(assignment.scheduled_start) : "", location: assignment?.location ?? "", notes: assignment?.notes ?? "" });
+  const unassigned = ["CANCELLED", "REJECTED"].includes(assignment?.status ?? "");
+  const [form, setForm] = useState({ advisor_id: assignment?.advisor_id ?? "", external_activity_id: assignment?.external_activity_id ?? "", status: assignment?.status ?? "ACCEPTED", uses_oca_equipment: assignment ? (assignment.uses_oca_equipment ? "YES" : "NO") : "", scheduled_start: assignment ? localInput(assignment.scheduled_start) : "", location: assignment?.location ?? "", notes: assignment?.notes ?? "" });
   const payload = (status = form.status) => ({ ...form, status, uses_oca_equipment: form.uses_oca_equipment === "YES", scheduled_start: new Date(form.scheduled_start).toISOString(), notes: form.notes || null, expected_version: assignment?.version ?? null });
   const refresh = async () => {
     setEditing(false);
     await client.invalidateQueries({ queryKey: ["assignment", activityId] });
     await client.invalidateQueries({ queryKey: ["activity", activityId] });
+    await client.invalidateQueries({ queryKey: ["activities"] });
+    await client.invalidateQueries({ queryKey: ["dashboard"] });
   };
   const save = useMutation({
     mutationFn: () => api<Assignment>(`/activities/${activityId}/assignment?project_id=${projectId}`, { method: "PATCH", body: JSON.stringify(payload()) }, token),
@@ -32,15 +35,16 @@ function AssignmentForm({ activityId, projectId, token, advisors, assignment }: 
   function submit(event: FormEvent) { event.preventDefault(); save.mutate(); }
   function startEditing() {
     if (unassigned) {
-      setForm({ ...form, advisor_id: "", external_activity_id: "", status: "PROPOSED" });
+      setForm({ ...form, advisor_id: "", external_activity_id: "", status: "ACCEPTED" });
     }
     setEditing(true);
   }
   return (
     <form className="assignment-form" onSubmit={submit}>
-        {locked && <div className={`alert ${unassigned ? "alert-warning" : "alert-success"} span-2`} role="status">{unassigned ? "Asesor desasignado" : "Asesor asignado"}</div>}
-        <label>Asesor<select required disabled={locked} value={form.advisor_id} onChange={(event) => setForm({ ...form, advisor_id: event.target.value })}><option value="">Seleccione…</option>{advisors.map((advisor) => <option key={advisor.id} value={advisor.id}>{advisor.full_name} · {advisor.city ?? "Sin ciudad"}</option>)}</select></label>
-        <label>Estado<select disabled={locked} value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}><option value="PROPOSED">Propuesta</option><option value="ACCEPTED">Aceptada</option><option value="REJECTED">Rechazada</option><option value="CANCELLED">Cancelada</option></select></label>
+        {locked && <div className={`alert ${assignment?.status === "ACCEPTED" ? "alert-success" : "alert-warning"} span-2`} role="status">{unassigned ? "Asesor desasignado" : assignment?.status === "ACCEPTED" ? "Asesor asignado" : "Asignación en proceso: pendiente de aceptación"}</div>}
+        <label>Asesor<SearchableSelect required disabled={locked} value={form.advisor_id} onChange={(event) => setForm({ ...form, advisor_id: event.target.value })}><option value="">Seleccione…</option>{advisors.map((advisor) => <option key={advisor.id} value={advisor.id}>{advisor.full_name} · {advisor.city ?? "Sin ciudad"}</option>)}</SearchableSelect></label>
+        <label>Estado<select disabled={locked} value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}><option value="PROPOSED">Propuesta: en proceso de asignación</option><option value="ACCEPTED">Aceptada: asignada al higienista</option><option value="REJECTED">Rechazada</option><option value="CANCELLED">Cancelada</option></select></label>
+        {!locked && <p className="form-note span-2">Guardar la asignación aceptada actualiza automáticamente el estado de la actividad.</p>}
         <label className="span-2">ID externo de actividad<input required={form.status === "ACCEPTED"} disabled={locked || !form.advisor_id} value={form.external_activity_id} onChange={(event) => setForm({ ...form, external_activity_id: event.target.value })} placeholder={form.advisor_id ? "Registre el ID asignado" : "Seleccione primero el higienista"} /><small>Se habilita únicamente después de seleccionar el higienista y es obligatorio al aceptar.</small></label>
         <label>Equipos OCA<select required disabled={locked} value={form.uses_oca_equipment} onChange={(event) => setForm({ ...form, uses_oca_equipment: event.target.value })}><option value="">Seleccione…</option><option value="YES">Sí</option><option value="NO">No</option></select><small>Define el escenario aplicable al costo del asesor.</small></label>
         <label>Inicio<input required disabled={locked} type="datetime-local" value={form.scheduled_start} onChange={(event) => setForm({ ...form, scheduled_start: event.target.value })} /></label>

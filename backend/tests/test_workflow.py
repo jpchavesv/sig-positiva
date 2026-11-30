@@ -8,6 +8,7 @@ from app.modules.workflow.service import allowed_transitions
 def test_scheduled_has_expected_transitions() -> None:
     assert set(allowed_transitions("SCHEDULED")) == {
         "IN_EXECUTION",
+        "EXECUTED",
         "EXECUTION_NOVELTY",
         "CANCELLATION_IN_PROGRESS",
     }

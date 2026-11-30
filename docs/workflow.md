@@ -2,22 +2,17 @@
 
 ```mermaid
 stateDiagram-v2
-  [*] --> RECEIVED
-  RECEIVED --> VALIDATION_PENDING
-  VALIDATION_PENDING --> READY_TO_ASSIGN: validación sin errores críticos
-  READY_TO_ASSIGN --> ASSIGNMENT_IN_PROGRESS
+  [*] --> ASSIGNMENT_IN_PROGRESS
   ASSIGNMENT_IN_PROGRESS --> SCHEDULED: aceptación expresa
-  SCHEDULED --> IN_EXECUTION
+  SCHEDULED --> EXECUTED: guardar puntos ejecutados
+  SCHEDULED --> IN_EXECUTION: inicio opcional
+  IN_EXECUTION --> EXECUTED: guardar puntos ejecutados
   SCHEDULED --> CANCELLATION_IN_PROGRESS
-  IN_EXECUTION --> ACTA_PENDING
   IN_EXECUTION --> EXECUTION_NOVELTY
   EXECUTION_NOVELTY --> IN_EXECUTION
-  ACTA_PENDING --> REPORT_PENDING
-  REPORT_PENDING --> INTERNAL_REVIEW
-  INTERNAL_REVIEW --> CORRECTION_PENDING
-  CORRECTION_PENDING --> INTERNAL_REVIEW
-  INTERNAL_REVIEW --> EXTERNAL_APPROVAL_PENDING
-  EXTERNAL_APPROVAL_PENDING --> READY_TO_BILL
+  EXECUTED --> APPROVALS_PENDING: registrar cualquier aprobación
+  APPROVALS_PENDING --> READY_TO_BILL: tres aprobaciones y saldo resuelto
+  READY_TO_BILL --> APPROVALS_PENDING: retirar cualquier aprobación
   READY_TO_BILL --> BILLED
   BILLED --> CLOSED
   CANCELLATION_IN_PROGRESS --> CANCELLED
@@ -25,7 +20,7 @@ stateDiagram-v2
   POINTS_RELEASE_PENDING --> POINTS_RELEASED
 ```
 
-La tabla de transiciones se combina con el procedimiento interno. Cada actividad dispone de 12 etapas, 97 controles y 16 criterios de cierre. Las actividades históricas reconstruyen como `MIGRATED` los controles anteriores al estado importado; los controles siguientes continúan pendientes y se gestionan normalmente.
+El flujo visible tiene cinco pasos: proceso de asignación, asignación aceptada al higienista, ejecución registrada en el control de puntos, revisión del saldo y validación de firma/aprobaciones. Firma cliente, aprobación EIS y aprobación laboratorio se registran con tres casillas independientes. Ninguna presupone las otras: pueden recibirse en cualquiera de los seis órdenes posibles. La aceptación de la asignación y el registro de puntos sincronizan el estado en la misma transacción, incluyendo historial y auditoría. Los registros del procedimiento anterior se conservan como antecedentes; sus controles no bloquean este flujo.
 
 ## Guardas
 
@@ -33,28 +28,22 @@ La tabla de transiciones se combina con el procedimiento interno. Cada actividad
 - `expected_version` debe coincidir con la versión persistida; de lo contrario la API responde 409.
 - El destino debe estar permitido desde el origen actual.
 - El motivo es obligatorio y se limita a texto no vacío.
-- Los errores críticos de validación impiden avanzar a `READY_TO_ASSIGN`.
-- Las transiciones de hito exigen los controles previos en `COMPLETED`, `NOT_APPLICABLE` o `MIGRATED`.
+- Los errores críticos de validación impiden asignar y avanzar a ejecución.
 - `SCHEDULED` exige una asignación en estado `ACCEPTED`.
-- `CLOSED` exige los 97 controles aplicables y los 16 criterios de cierre verificados o justificados.
-- Completar controles críticos exige describir el soporte; también se puede almacenar el archivo dentro del SIG.
+- Guardar puntos ejecutados mayores que cero en una actividad con asignación aceptada la lleva a `EXECUTED`. Cero puntos deja una novedad de ejecución.
+- Después de registrar ejecución pueden marcarse las aprobaciones, aunque todavía se esté resolviendo el saldo de puntos. Para facturar o cerrar se exigen las tres casillas y saldo resuelto.
+- Marcar una casilla no modifica las otras dos. Desmarcar una aprobación vuelve a dejar la validación pendiente. Cada cambio conserva fecha y auditoría del usuario.
+- `PATCH /api/v1/activities/{id}/approvals/{code}` recibe `completed`, `expected_version` y una nota opcional. Los códigos son `CLIENT_SIGNATURE`, `EIS_APPROVAL` y `LAB_APPROVAL`.
+- La migración no deduce aprobaciones de los antiguos estados secuenciales; las casillas deben confirmarse con sus soportes.
+- Corregir cantidades después de iniciar una aprobación devuelve la actividad a ejecución y deja la aprobación por revisar.
+- `CLOSED` se registra después de `BILLED`, con el motivo y el saldo resuelto. Una actividad cerrada no permite editar asignación ni puntos.
 - Las reglas pendientes solo producen advertencias; no activan bloqueos.
 - Toda transición agrega `activity_status_history` y `audit_events` antes del commit.
 - Los estados de cancelación y liberación preservan la actividad; no existe borrado físico en la interfaz.
 
-## Compuertas por hito
+## Eliminación de actividades
 
-| Destino | Procedimiento exigido |
-|---|---|
-| `READY_TO_ASSIGN` | Etapas 1 y 2 |
-| `ASSIGNMENT_IN_PROGRESS` | Etapas 1 a 3 |
-| `SCHEDULED` | Etapas 1 a 4 y asignación aceptada |
-| `IN_EXECUTION` | Etapas 1 a 5 |
-| `ACTA_PENDING` | Etapas 1 a 6 |
-| `EXTERNAL_APPROVAL_PENDING` | Etapas 1 a 7 |
-| `READY_TO_BILL` | Etapas 1 a 9 |
-| `BILLED` | Etapas 1 a 11 |
-| `CLOSED` | Etapas 1 a 12 y criterios de cierre |
+El botón “Eliminar” está disponible en la bandeja y en la ficha para usuarios con capacidad `activity.delete` en el proyecto. Solicita motivo y confirmación. `DELETE /api/v1/activities/{id}` recibe el motivo y la versión esperada y marca el estado `DELETED`, sin borrar la fila, sus soportes, controles, historial ni auditoría. La actividad deja de aparecer en la operación y en todos los totales del resumen. La ficha histórica permanece consultable y rechaza cambios posteriores.
 
 ## Plazos
 

@@ -7,6 +7,7 @@ from decimal import Decimal
 from sqlalchemy import (
     JSON,
     Boolean,
+    CheckConstraint,
     Column,
     Date,
     DateTime,
@@ -20,6 +21,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -184,6 +186,9 @@ class ActivityCatalogItem(UUIDPrimaryKey, Timestamped, Base):
     declared_minimum_points: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     written_minimum_points: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     review_status: Mapped[str] = mapped_column(String(40), default="PROVISIONAL", nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    __mapper_args__ = {"version_id_col": version}  # noqa: RUF012
     __table_args__ = (UniqueConstraint("project_id", "code", name="uq_catalog_project_code"),)
 
 
@@ -310,6 +315,9 @@ class ServiceActivity(UUIDPrimaryKey, Timestamped, Base):
     act_status: Mapped[str | None] = mapped_column(String(80))
     report_status: Mapped[str | None] = mapped_column(String(80))
     approval_status: Mapped[str | None] = mapped_column(String(80))
+    client_signed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    eis_approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    lab_approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     payables_status: Mapped[str | None] = mapped_column(String(80))
     billing_status: Mapped[str | None] = mapped_column(String(80))
     closure_status: Mapped[str | None] = mapped_column(String(80))
@@ -317,6 +325,16 @@ class ServiceActivity(UUIDPrimaryKey, Timestamped, Base):
     description_snapshot: Mapped[str | None] = mapped_column(Text)
     activity_code_snapshot: Mapped[str | None] = mapped_column(String(100), index=True)
     authorized_points: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    executed_points: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    executed_on: Mapped[date | None] = mapped_column(Date)
+    points_resolution_status: Mapped[str] = mapped_column(
+        String(40), default="PENDING_EXECUTION", nullable=False
+    )
+    points_resolution_reason: Mapped[str | None] = mapped_column(Text)
+    points_resolution_advisor_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("advisor_profiles.id", ondelete="RESTRICT"), index=True
+    )
+    points_resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     scheduled_date: Mapped[date | None] = mapped_column(Date, index=True)
     scheduled_time_legacy: Mapped[str | None] = mapped_column(String(120))
     advisor_legacy: Mapped[str | None] = mapped_column(String(200), index=True)
@@ -335,6 +353,9 @@ class ServiceActivity(UUIDPrimaryKey, Timestamped, Base):
     company: Mapped[ClientCompany] = relationship()
     site: Mapped[Site | None] = relationship()
     catalog_item: Mapped[ActivityCatalogItem | None] = relationship()
+    points_resolution_advisor: Mapped[AdvisorProfile | None] = relationship(
+        foreign_keys=[points_resolution_advisor_id]
+    )
     history: Mapped[list[ActivityStatusHistory]] = relationship(
         back_populates="activity", order_by="ActivityStatusHistory.created_at"
     )
@@ -461,6 +482,7 @@ class AdvisorProfile(UUIDPrimaryKey, Timestamped, Base):
         ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
     )
     full_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    document_number: Mapped[str | None] = mapped_column(String(120))
     email: Mapped[str] = mapped_column(String(254), nullable=False)
     city: Mapped[str | None] = mapped_column(String(120))
     license_number: Mapped[str | None] = mapped_column(String(120))
@@ -468,8 +490,51 @@ class AdvisorProfile(UUIDPrimaryKey, Timestamped, Base):
     competencies: Mapped[list[object]] = mapped_column(JsonType, default=list, nullable=False)
     is_available: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    __mapper_args__ = {"version_id_col": version}  # noqa: RUF012
     __table_args__ = (
         UniqueConstraint("project_id", "email", name="uq_advisor_project_email"),
+        UniqueConstraint(
+            "project_id", "document_number", name="uq_advisor_project_document_number"
+        ),
+    )
+
+
+class AdvisorDocument(UUIDPrimaryKey, Timestamped, Base):
+    __tablename__ = "advisor_documents"
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    advisor_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("advisor_profiles.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    document_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    storage_key: Mapped[str] = mapped_column(String(500), nullable=False, unique=True)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    detected_media_type: Mapped[str] = mapped_column(String(120), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    uploaded_by_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    replaced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    replaced_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("advisor_documents.id", ondelete="RESTRICT")
+    )
+    advisor: Mapped[AdvisorProfile] = relationship()
+    __table_args__ = (
+        CheckConstraint(
+            "document_type IN ('EPS_CERTIFICATE', 'ARL_CERTIFICATE', "
+            "'PROFESSIONAL_LICENSE', 'IDENTITY_DOCUMENT')",
+            name="ck_advisor_document_type",
+        ),
+        Index(
+            "uq_advisor_document_current",
+            "advisor_id",
+            "document_type",
+            unique=True,
+            postgresql_where=text("replaced_at IS NULL"),
+        ),
     )
 
 
@@ -479,11 +544,15 @@ class Equipment(UUIDPrimaryKey, Timestamped, Base):
         ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
     )
     ownership_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    responsible_advisor_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("advisor_profiles.id", ondelete="RESTRICT"), index=True
+    )
     owner_name: Mapped[str | None] = mapped_column(String(200))
     equipment_name: Mapped[str] = mapped_column(String(240), nullable=False)
     brand: Mapped[str | None] = mapped_column(String(160))
     model: Mapped[str | None] = mapped_column(String(160))
     serial_number: Mapped[str] = mapped_column(String(160), nullable=False, index=True)
+    calibration_provider: Mapped[str | None] = mapped_column(String(200), index=True)
     laboratory: Mapped[str | None] = mapped_column(String(200))
     calibration_service: Mapped[str | None] = mapped_column(String(200))
     certificate_number: Mapped[str | None] = mapped_column(String(160))
@@ -494,10 +563,18 @@ class Equipment(UUIDPrimaryKey, Timestamped, Base):
     source_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    responsible_advisor: Mapped[AdvisorProfile | None] = relationship()
     __mapper_args__ = {"version_id_col": version}  # noqa: RUF012
     __table_args__ = (
         UniqueConstraint(
             "project_id", "source_sheet", "source_row", name="uq_equipment_source_row"
+        ),
+        CheckConstraint(
+            "ownership_type IN ('OCA', 'FREELANCE')", name="ck_equipment_ownership_type"
+        ),
+        CheckConstraint(
+            "ownership_type <> 'OCA' OR responsible_advisor_id IS NULL",
+            name="ck_equipment_oca_without_advisor",
         ),
     )
 
@@ -567,6 +644,44 @@ class Attachment(UUIDPrimaryKey, Timestamped, Base):
     media_type: Mapped[str | None] = mapped_column(String(120))
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
     uploaded_by_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+
+
+class ActivityReport(UUIDPrimaryKey, Timestamped, Base):
+    __tablename__ = "activity_reports"
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    activity_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("service_activities.id", ondelete="RESTRICT"), unique=True, nullable=False
+    )
+    status: Mapped[str] = mapped_column(String(40), default="PENDING_REVIEW", nullable=False)
+    delivered_on: Mapped[date | None] = mapped_column(Date)
+    delivery_reference: Mapped[str | None] = mapped_column(Text)
+    equipment_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("equipment.id", ondelete="RESTRICT")
+    )
+    audit_data: Mapped[dict[str, object]] = mapped_column(JsonType, default=dict, nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reviewed_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    quality_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    activity: Mapped[ServiceActivity] = relationship()
+    checks: Mapped[list[ReportAuditCheck]] = relationship(order_by="ReportAuditCheck.code")
+    __mapper_args__ = {"version_id_col": version}  # noqa: RUF012
+
+
+class ReportAuditCheck(UUIDPrimaryKey, Timestamped, Base):
+    __tablename__ = "report_audit_checks"
+    report_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("activity_reports.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    code: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="PENDING", nullable=False)
+    note: Mapped[str | None] = mapped_column(Text)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    checked_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    __table_args__ = (UniqueConstraint("report_id", "code", name="uq_report_audit_code"),)
 
 
 class BusinessRule(UUIDPrimaryKey, Timestamped, Base):

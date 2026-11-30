@@ -55,7 +55,7 @@ describe("AssignmentPanel", () => {
     );
 
     expect(await screen.findByRole("status")).toHaveTextContent("Asesor asignado");
-    expect(screen.getByLabelText("Asesor")).toHaveValue(advisor.id);
+    expect(screen.getByLabelText("Asesor")).toHaveValue(`${advisor.full_name} · ${advisor.city}`);
     expect(screen.getByLabelText("Asesor")).toBeDisabled();
     expect(screen.getByLabelText("Estado")).toBeDisabled();
     expect(screen.getByLabelText(/^Equipos OCA/)).toBeDisabled();
